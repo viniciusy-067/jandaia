@@ -5,6 +5,7 @@ Precisa de uma tela (no CI, Xvfb). Sai com 0 se tudo funcionou.
 
 import faulthandler
 import os
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -18,6 +19,8 @@ sys.path[:0] = [str(base), str(base / "tests")]
 
 tmp = tempfile.TemporaryDirectory()
 os.environ["XDG_CONFIG_HOME"] = tmp.name + "/config"
+# O lançador fica na pasta pessoal: usa uma de mentira para não tocar na sua.
+os.environ["HOME"] = os.environ.get("UI_CHECK_HOME") or tmp.name
 
 from test_core import VDF  # noqa: E402
 
@@ -29,7 +32,9 @@ root = Path(tmp.name) / ".local/share/Steam"
 (root / "steamapps").mkdir(parents=True)
 config = root / "userdata/42/config/localconfig.vdf"
 config.parent.mkdir(parents=True)
-config.write_text(VDF)
+# "10" vem ligado do jeito antigo, da versão 0.1.0
+OLD = S.set_launch_options(VDF, "10", '"/usr/bin/jandaia-run" %command%')
+config.write_text(OLD)
 for appid, name in (("10", "Corrida Serrana"), ("20", "Estrada Longa"), ("30", "Reino de Pedra")):
     (root / f"steamapps/appmanifest_{appid}.acf").write_text(
         f'"AppState"\n{{\n"appid" "{appid}"\n"name" "{name}"\n"installdir" "x"\n}}')
@@ -43,12 +48,20 @@ class Check(A.App):
     done = False
 
     def do_activate(self):
+        asked = []
+        A.Window.ask = lambda _w, title, _text, _r, callback, *_a: (asked.append(title), callback("ok"))
         w = A.Window(self)
         w.present()
 
         def choose(key, value):
             row, values = w.form.rows[key]
             row.set_selected(values.index(value))
+
+        def migrated():
+            options = w.steam.launch_options()
+            assert asked == ["Atualizar a ligação dos jogos?"], asked
+            assert S.uses(options["10"], str(A.shim_path())), options
+            w.unlink_all()
 
         def pick():
             w.open_game(w.games[1])
@@ -63,7 +76,9 @@ class Check(A.App):
 
         def one_linked():
             options = w.steam.launch_options()
-            assert S.is_linked(options["20"]) and "10" not in options, options
+            assert S.is_linked(options["20"]) and not options["10"], options
+            out = subprocess.run([str(A.shim_path()), "echo", "abriu"], capture_output=True, text=True)
+            assert out.stdout == "abriu\n", out
             assert not w.apply_btn.get_sensitive()
             w.tabs.set_visible_child_name("global")
             choose("vsync", "on")
@@ -88,7 +103,7 @@ class Check(A.App):
             self.done = True
             self.quit()
 
-        steps = [pick, draft_survives, one_linked, all_linked, restored, pages, finish]
+        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, finish]
 
         def run(i=0):
             steps[i]()

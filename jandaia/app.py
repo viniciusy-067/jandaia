@@ -1,6 +1,5 @@
 """Interface GTK4/libadwaita."""
 
-import os
 import shutil
 import subprocess
 import threading
@@ -16,33 +15,11 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E4
 
 from . import APP_ID, __version__, gpu, steam  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
-from .profiles import Profiles, atomic_write  # noqa: E402
+from .install import install_shim, shim_path  # noqa: E402
+from .profiles import Profiles  # noqa: E402
 
 REPO = "https://github.com/viniciusy-067/jandaia"
 INHERIT = None
-
-
-def install_runner(home=None):
-    """Copia o jandaia-run para um lugar fixo. A pasta de um AppImage some
-    quando o app fecha, então a Steam não pode apontar para ela."""
-    if not Path("/usr/bin/python3").exists():
-        raise OSError("instale o python3 do sistema para usar os ajustes nos jogos")
-    here = Path(__file__).resolve().parent
-    base = Path(home or Path.home()) / ".local/share/jandaia"
-    for name in ("__init__.py", "catalog.py", "profiles.py", "runner.py"):
-        atomic_write(base / "jandaia" / name, (here / name).read_bytes())
-    target = base / "bin/jandaia-run"
-    atomic_write(target, (here.parent / "bin/jandaia-run").read_bytes())
-    target.chmod(0o755)
-    return str(target)
-
-
-def runner_path():
-    if os.environ.get("APPIMAGE"):
-        return install_runner()
-    here = Path(__file__).resolve().parent.parent
-    local = here / "bin/jandaia-run"
-    return str(local) if local.exists() else shutil.which("jandaia-run") or "/usr/bin/jandaia-run"
 
 
 def label(text="", *classes, **props):
@@ -227,6 +204,27 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self.toasts)
         self.connect("close-request", self.on_close)
         self.go("home")
+        GLib.idle_add(self.refresh_links)
+
+    def refresh_links(self):
+        """Atualiza o lançador e troca ligações antigas, que quebrariam ao desinstalar."""
+        old = self.linked()
+        if not old and not shim_path().exists():
+            return False
+        try:
+            runner = install_shim()
+        except OSError as e:
+            self.toast(str(e).capitalize())
+            return False
+        old -= self.linked(runner)
+        if old:
+            self.ask("Atualizar a ligação dos jogos?",
+                     "Uma versão anterior ligou seus jogos de um jeito que os impediria de abrir se o "
+                     "Jandaia fosse desinstalado. A atualização corrige isso e mantém seus ajustes.",
+                     (("no", "Agora não"), ("ok", "Atualizar")),
+                     lambda r: r == "ok" and self.edit_steam(
+                         sorted(old), lambda o: steam.link(o, runner), "Jogos atualizados."), "ok")
+        return False
 
     @staticmethod
     def logo(size):
@@ -268,9 +266,11 @@ class Window(Adw.ApplicationWindow):
         d.connect("response", lambda _d, r: callback(r))
         d.present()
 
-    def linked(self):
+    def linked(self, runner=None):
+        """Jogos ligados ao Jandaia; com runner, só os que usam esse lançador."""
         try:
-            return {a for a, o in self.steam.launch_options().items() if steam.is_linked(o)}
+            return {a for a, o in self.steam.launch_options().items()
+                    if (steam.uses(o, runner) if runner else steam.is_linked(o))}
         except (steam.SteamError, OSError):
             return set()
 
@@ -496,7 +496,7 @@ class Window(Adw.ApplicationWindow):
         p = box(spacing=18, margin=20)
         group = Adw.PreferencesGroup(title="Steam")
         row = Adw.ActionRow(title="Remover o Jandaia de todos os jogos",
-                            subtitle="Devolve as opções de inicialização da Steam. Faça isto antes de desinstalar.")
+                            subtitle="Devolve as opções de inicialização da Steam. Recomendado antes de desinstalar.")
         row.add_suffix(button("Remover", self.unlink_all, "caps"))
         group.add(row)
         p.append(group)
@@ -563,14 +563,15 @@ class Window(Adw.ApplicationWindow):
     def apply(self):
         form = self.form
         try:
-            runner = runner_path()
+            runner = install_shim()
             form.store()
         except OSError as e:
             self.toast(f"Não foi possível salvar: {e}")
             return
         self.refresh_actions()
         targets = [form.appid] if form.appid else [g.appid for g in self.games]
-        pending = [a for a in targets if a not in self.linked()]
+        ready = self.linked(runner)
+        pending = [a for a in targets if a not in ready]
         if not pending:
             self.toast("Aplicado. Vale na próxima vez que o jogo abrir.")
             return

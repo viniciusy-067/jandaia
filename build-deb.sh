@@ -29,4 +29,5 @@ Description: Painel para placas NVIDIA no Linux
  Ajustes por jogo e monitoramento, com organizacao familiar
  para quem vem do Windows. Sem vinculo com a NVIDIA.
 EOF
+install -m755 packaging/prerm "$root/DEBIAN/prerm"
 dpkg-deb --root-owner-group --build "$root" "dist/jandaia_${version}_all.deb"
