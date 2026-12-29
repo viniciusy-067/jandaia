@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Jandaia
+GenericName=Painel da placa de vídeo
+GenericName[en]=Graphics card control panel
+Comment=Ajustes por jogo e monitoramento para placas NVIDIA
+Comment[en]=Per-game settings and monitoring for NVIDIA cards
+Exec=jandaia
+Icon=io.github.viniciusy_067.Jandaia
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=nvidia;gpu;dlss;fps;jogos;placa;driver;
+StartupNotify=true

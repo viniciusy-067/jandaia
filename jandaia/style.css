@@ -1,0 +1,32 @@
+@define-color accent_color #f7b733;
+@define-color accent_bg_color #f2a917;
+@define-color accent_fg_color #1b1605;
+@define-color window_bg_color #15171a;
+@define-color view_bg_color #1a1d21;
+@define-color headerbar_bg_color #101214;
+@define-color card_bg_color #21252a;
+
+@define-color window_fg_color #eceef0;
+@define-color view_fg_color #eceef0;
+@define-color headerbar_fg_color #eceef0;
+@define-color card_fg_color #eceef0;
+@define-color popover_bg_color #262a30;
+@define-color popover_fg_color #eceef0;
+
+window { background-color: @window_bg_color; color: @window_fg_color; }
+button.suggested-action { background: @accent_bg_color; color: @accent_fg_color; }
+
+.nav { background: #101214; border-right: 1px solid #25292e; }
+.nav list { background: transparent; }
+.nav row { min-height: 46px; border-radius: 0; margin: 0; padding: 0 14px; border-left: 3px solid transparent; }
+.nav row:selected { background: #1f2328; border-left-color: @accent_color; }
+.nav row:selected image { color: @accent_color; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: 1px; }
+.page-title { font-size: 24px; font-weight: 700; }
+.games { background: @view_bg_color; }
+.games row { padding: 7px 10px; }
+.games row:selected { background: #2b3037; box-shadow: inset 3px 0 @accent_color; }
+.actionbar { background: #101214; border-top: 1px solid #25292e; padding: 10px 18px; }
+.tile { background: @card_bg_color; border-radius: 10px; padding: 16px; }
+.tile .value { font-size: 26px; font-weight: 700; }
+.banner { font-size: 22px; font-weight: 800; }

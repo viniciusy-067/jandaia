@@ -1,0 +1,34 @@
+# Como ajudar
+
+Issues e pull requests em português ou inglês são bem-vindos. *Issues and pull requests in English are welcome.*
+
+## Relatar um problema
+
+Informe a placa, a versão do driver, a distribuição, X11 ou Wayland, o jogo, a versão do Proton e os ajustes usados. Confira se não há dados pessoais nas capturas de tela.
+
+## Onde fica cada coisa
+
+| Arquivo | Função |
+|---|---|
+| `jandaia/catalog.py` | Lista de ajustes e tradução para variáveis de ambiente |
+| `jandaia/runner.py` | `jandaia-run`, que abre o jogo com o perfil |
+| `jandaia/steam.py` | Biblioteca e opções de inicialização da Steam |
+| `jandaia/gpu.py` | Leituras da placa (NVML) |
+| `jandaia/app.py` | Interface |
+
+Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `build_launch()`. Indique no pull request a documentação da variável usada.
+
+## Regras
+
+- Um erro do Jandaia nunca pode impedir um jogo de abrir.
+- O arquivo da Steam só é alterado com ela fechada e com cópia de segurança.
+- Não use logotipos, ícones ou imagens da NVIDIA.
+- Rode os testes: `python3 -m unittest discover -s tests`
+
+## Boas primeiras tarefas
+
+- tradução da interface;
+- jogos do Lutris e do Heroic;
+- Steam em Flatpak;
+- pacotes para Arch e Fedora;
+- gravação com o gpu-screen-recorder.

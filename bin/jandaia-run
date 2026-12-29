@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(root / "share/jandaia" if (root / "share/jandaia").is_dir() else root))
+
+from jandaia.runner import main  # noqa: E402
+
+sys.exit(main())

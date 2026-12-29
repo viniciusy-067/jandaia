@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.viniciusy_067.Jandaia</id>
+  <name>Jandaia</name>
+  <summary>Per-game settings and monitoring for NVIDIA cards</summary>
+  <summary xml:lang="pt-BR">Ajustes por jogo e monitoramento para placas NVIDIA</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.viniciusy_067"><name>viniciusy-067</name></developer>
+  <description>
+    <p>Jandaia is a native Linux panel for NVIDIA cards, organized in a way that feels familiar to people coming from Windows. It is a community project and is not affiliated with NVIDIA.</p>
+  </description>
+  <launchable type="desktop-id">io.github.viniciusy_067.Jandaia.desktop</launchable>
+  <url type="homepage">https://github.com/viniciusy-067/jandaia</url>
+  <url type="bugtracker">https://github.com/viniciusy-067/jandaia/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0" date="2026-12-29"/></releases>
+</component>
