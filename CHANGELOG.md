@@ -4,6 +4,8 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-12-29
+
 ### Adicionado
 
 - Ícone na barra, perto do relógio: ao fechar a janela, o Jandaia pode continuar em segundo plano. Ele pergunta na primeira vez, e dá para mudar em Ajustes.
