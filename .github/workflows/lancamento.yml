@@ -1,0 +1,40 @@
+name: Lançamento
+
+# Uma tag vX.Y.Z monta os pacotes e publica a versão com o texto do CHANGELOG.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir a versão e separar as notas
+        run: |
+          version=$(python3 packaging/release_notes.py > notas.md && sed -n 's/^__version__ = "\(.*\)"/\1/p' jandaia/__init__.py)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "A tag $GITHUB_REF_NAME não combina com a versão $version"; exit 1; }
+      - name: Montar os pacotes
+        run: |
+          ./build-deb.sh
+          ./build-appimage.sh
+          cd dist
+          mv jandaia_*_all.deb jandaia.deb
+          sha256sum jandaia.deb Jandaia-x86_64.AppImage > SHA256SUMS
+      - name: Testar antes de publicar
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ./dist/jandaia.deb xvfb xauth
+          /usr/bin/python3 -m unittest discover -s tests
+          GSK_RENDERER=cairo xvfb-run -a /usr/bin/python3 tests/ui_check.py
+          docker run --rm -v "$PWD:/src:ro" -w /src debian:13 sh tests/appimage_check.sh dist/Jandaia-x86_64.AppImage
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/jandaia.deb dist/Jandaia-x86_64.AppImage dist/SHA256SUMS \
+            --verify-tag --title "Jandaia ${GITHUB_REF_NAME#v}" --notes-file notas.md

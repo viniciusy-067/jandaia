@@ -1,0 +1,22 @@
+name: Ideia / Feature request
+description: Sugira um recurso ou uma melhoria. English is welcome.
+title: "[Ideia] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: O que você gostaria? / Describe the request
+    validations:
+      required: true
+  - type: textarea
+    id: uso
+    attributes:
+      label: Em que situação ajudaria? / Use case
+    validations:
+      required: true
+  - type: textarea
+    id: windows
+    attributes:
+      label: Existe algo parecido no Windows ou em outro programa? / Alternatives
+      description: Uma imagem ou um link ajuda bastante.

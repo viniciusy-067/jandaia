@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Falha de segurança / Security issue
+    url: https://github.com/viniciusy-067/jandaia/security/advisories/new
+    about: Relate em particular, sem abrir uma issue pública.

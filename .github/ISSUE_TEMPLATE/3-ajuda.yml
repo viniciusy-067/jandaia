@@ -1,0 +1,20 @@
+name: Ajuda / Support
+description: Dúvida sobre instalação ou uso. English is welcome.
+title: "[Ajuda] "
+labels: [question]
+body:
+  - type: textarea
+    id: pergunta
+    attributes:
+      label: Qual é a dúvida? / Question
+    validations:
+      required: true
+  - type: textarea
+    id: sistema
+    attributes:
+      label: Seu sistema / System information
+      value: |
+        - Distribuição:
+        - Placa e driver:
+        - Versão do Jandaia:
+        - Instalado por (.deb ou AppImage):

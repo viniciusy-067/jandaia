@@ -39,3 +39,8 @@ Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `b
 - Steam em Flatpak;
 - pacotes para Arch e Fedora;
 - gravação com o gpu-screen-recorder.
+
+## Lançar uma versão
+
+1. Em um pull request, atualize `__version__`, o `metainfo.xml` e o `CHANGELOG.md`.
+2. Depois do merge, crie a tag `vX.Y.Z` na `main`. A automação monta, testa e publica os pacotes.

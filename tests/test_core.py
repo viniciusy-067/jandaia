@@ -175,6 +175,16 @@ class FixedRunner(unittest.TestCase):
             self.assertIn("__GL_THREADED_OPTIMIZATIONS=1", r.stdout)
 
 
+class Docs(unittest.TestCase):
+    def test_readme_lists_every_setting(self):
+        readme = (ROOT / "README.md").read_text("utf-8")
+        self.assertEqual([s.title for s in SETTINGS if f"| {s.title} |" not in readme], [])
+
+    def test_changelog_has_current_version(self):
+        r = subprocess.run([sys.executable, ROOT / "packaging/release_notes.py"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class Storage(unittest.TestCase):
     def test_roundtrip(self):
         with tempfile.TemporaryDirectory() as d:
