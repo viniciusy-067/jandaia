@@ -82,7 +82,7 @@ Esqueceu o primeiro passo? Os jogos continuam abrindo: a Steam usa um lançador 
 2. Mude o que quiser e clique em **Aplicar**. Na primeira vez de cada jogo, a Steam precisa ser reiniciada.
 3. Abra o jogo pela Steam, como sempre. O Jandaia não precisa ficar aberto.
 
-Ao fechar a janela, você escolhe se o app continua na barra, perto do relógio. No GNOME puro, isso precisa da extensão [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/); sem ela, fechar encerra o app. Em **Ajustes**, dá para mudar a escolha e ligar o início com o sistema.
+Ao fechar a janela, você escolhe se o app continua na barra, perto do relógio. No GNOME puro, isso precisa da extensão [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/); sem ela, fechar encerra o app. Em **Ajustes**, dá para mudar a escolha, ligar o início com o sistema e trocar a cor de destaque do app (laranja, amarelo ou azul).
 
 ## Ajustes disponíveis
 

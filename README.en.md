@@ -24,6 +24,7 @@ The interface is currently in Portuguese only. [Help us translate it](https://gi
 - Install, update and roll back the driver on Ubuntu-based systems (`.deb` package). If the screen does not come back, run `sudo /usr/libexec/jandaia-helper driver-restore` from a terminal.
 - On Debian, Fedora, Arch and openSUSE, see the installed and available driver versions and the official way to update.
 - Tray icon with update notices; the app can keep running in the background or start with the system (both optional).
+- Accent color of your choice: orange, yellow or blue.
 
 ## Install
 

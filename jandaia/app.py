@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, admin, drivers, gpu, health, options, steam, updater  # noqa: E402
+from . import APP_ID, __version__, admin, colors, drivers, gpu, health, options, steam, updater  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
 from .install import install_shim, shim_path  # noqa: E402
 from .profiles import Profiles  # noqa: E402
@@ -131,7 +131,7 @@ class SettingsForm(Gtk.Box):
 
 class Graph(Gtk.DrawingArea):
     def __init__(self):
-        super().__init__(content_height=130, hexpand=True)
+        super().__init__(content_height=130, hexpand=True, css_classes=["graph"])
         self.points = deque(maxlen=60)
         self.set_draw_func(self.draw)
 
@@ -153,7 +153,7 @@ class Graph(Gtk.DrawingArea):
         x0 = w - step * (len(self.points) - 1)
         for i, p in enumerate(self.points):
             cr.line_to(x0 + i * step, h - 2 - p / 100 * (h - 4))
-        cr.set_source_rgb(0.38, 0.71, 0.23)
+        Gdk.cairo_set_source_rgba(cr, self.get_color())  # a cor de destaque
         cr.set_line_width(2)
         cr.stroke()
 
@@ -852,6 +852,14 @@ class Window(Adw.ApplicationWindow):
 
     def page_settings(self):
         p = box(spacing=18, margin=20)
+        group = Adw.PreferencesGroup(title="Aparência")
+        keys = list(colors.COLORS)
+        self.color_row = Adw.ComboRow(title="Cor de destaque", subtitle="Muda na hora em todo o app.",
+                                      model=Gtk.StringList.new([colors.COLORS[k][0] for k in keys]),
+                                      selected=keys.index(colors.chosen()))
+        self.color_row.connect("notify::selected", lambda r, _p: self.on_color(keys[r.get_selected()]))
+        group.add(self.color_row)
+        p.append(group)
         group = Adw.PreferencesGroup(title="Steam")
         row = Adw.ActionRow(title="Remover o Jandaia de todos os jogos",
                             subtitle="Devolve as opções de inicialização da Steam. Recomendado antes de desinstalar.")
@@ -888,6 +896,10 @@ class Window(Adw.ApplicationWindow):
         group.add(row)
         p.append(group)
         return scrolled(p)
+
+    def on_color(self, key):
+        self.app.set_color(key)
+        self.save_option("color", key)
 
     def on_autostart(self, row, _p):
         if row.get_active() == options.autostart():
@@ -1077,6 +1089,7 @@ class App(Adw.Application):
         self.window = self.tray = self.new_version = None
         self.driver_news = ""
         self.hours = 0
+        self.color_css = Gtk.CssProvider()
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -1084,6 +1097,9 @@ class App(Adw.Application):
         css = Gtk.CssProvider()
         css.load_from_path(str(Path(__file__).with_name("style.css")))
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        self.set_color(colors.chosen())
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.color_css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_USER)
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
             str(Path(__file__).resolve().parent / "icons"))
@@ -1095,6 +1111,9 @@ class App(Adw.Application):
             options.refresh_autostart()
         except OSError:
             pass
+
+    def set_color(self, key):
+        self.color_css.load_from_string(colors.css(key))
 
     def do_activate(self):
         if self.background:
