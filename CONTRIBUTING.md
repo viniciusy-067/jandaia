@@ -15,6 +15,7 @@ Informe a placa, a versão do driver, a distribuição, X11 ou Wayland, o jogo, 
 | `jandaia/steam.py` | Biblioteca e opções de inicialização da Steam |
 | `jandaia/gpu.py` | Leituras da placa (NVML) |
 | `jandaia/app.py` | Interface |
+| `helper/` | Programa que roda como administrador e as permissões dele |
 
 Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `build_launch()`. Indique no pull request a documentação da variável usada.
 
@@ -22,6 +23,7 @@ Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `b
 
 - Um erro do Jandaia nunca pode impedir um jogo de abrir.
 - O arquivo da Steam só é alterado com ela fechada e com cópia de segurança.
+- Mudanças em `helper/` precisam de revisão de segurança: lista fechada de ações, argumentos conferidos e nada da pasta da pessoa.
 - Não use logotipos, ícones ou imagens da NVIDIA.
 - Rode os testes: `python3 -m unittest discover -s tests`
 - Mudou a interface? Rode também `python3 tests/ui_check.py`, que usa uma Steam falsa e não toca na sua.

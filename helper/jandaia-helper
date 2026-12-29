@@ -1,0 +1,71 @@
+#!/usr/bin/python3 -I
+"""Única parte do Jandaia que roda como administrador.
+
+Regras deste arquivo:
+- só faz o que está em ACTIONS, com argumentos conferidos aqui, sem confiar no app;
+- não importa nada do Jandaia nem lê arquivos da pasta da pessoa;
+- chama programas pelo caminho completo, sem shell e com ambiente próprio;
+- toda ação nova precisa de uma entrada no arquivo .policy e de testes.
+
+É chamado pelo pkexec, que pede a senha pela janela do sistema.
+"""
+
+import fcntl
+import os
+import subprocess
+import sys
+import syslog
+
+OK, INVALID, BUSY, FAILED = 0, 2, 3, 4
+LOCK = "/run/jandaia-helper.lock"
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "HOME": "/root",
+       "DEBIAN_FRONTEND": "noninteractive"}
+
+
+def run(command, timeout):
+    try:
+        r = subprocess.run(command, env=ENV, cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(e)
+        return FAILED
+    print(r.stdout[-4000:])
+    if "Could not get lock" in r.stdout:
+        return BUSY
+    return OK if r.returncode == 0 else FAILED
+
+
+def driver_refresh():
+    """Atualiza a lista de pacotes. Não instala nada."""
+    return run(["/usr/bin/apt-get", "update"], timeout=300)
+
+
+# nome: (função, quantidade exata de argumentos)
+ACTIONS = {
+    "driver-refresh": (driver_refresh, 0),
+}
+
+
+def main(argv):
+    if not argv or argv[0] not in ACTIONS or len(argv) - 1 != ACTIONS[argv[0]][1]:
+        print("ação desconhecida ou argumentos inválidos", file=sys.stderr)
+        return INVALID
+    if os.geteuid() != 0:
+        print("precisa ser chamado pelo pkexec", file=sys.stderr)
+        return INVALID
+    os.umask(0o022)
+    os.chdir("/")
+    lock = os.open(LOCK, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return BUSY
+    code = ACTIONS[argv[0]][0](*argv[1:])
+    uid = os.environ.get("PKEXEC_UID", "")
+    syslog.openlog("jandaia-helper", 0, syslog.LOG_AUTHPRIV)
+    syslog.syslog(f"ação={argv[0]} uid={uid if uid.isdigit() else '?'} saída={code}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

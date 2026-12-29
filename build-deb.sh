@@ -8,6 +8,8 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 install -Dm755 -t "$root/usr/bin" bin/jandaia bin/jandaia-run
+install -Dm755 -t "$root/usr/libexec" helper/jandaia-helper
+install -Dm644 -t "$root/usr/share/polkit-1/actions" helper/*.policy
 install -Dm644 -t "$root/usr/share/jandaia/jandaia" jandaia/*.py jandaia/style.css
 install -Dm644 -t "$root/usr/share/jandaia/jandaia/icons" jandaia/icons/*.svg
 install -Dm644 -t "$root/usr/share/applications" "data/$id.desktop"

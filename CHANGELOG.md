@@ -4,6 +4,10 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+### Adicionado
+
+- Botão para procurar atualizações do driver, com a senha pedida pela janela do sistema (pacote `.deb`).
+
 ## [0.2.0] - 2026-12-29
 
 ### Adicionado
