@@ -21,7 +21,7 @@ The interface is currently in Portuguese only. [Help us translate it](https://gi
 - Global and per-game settings applied with one click: DLSS overrides, FPS limit, V-Sync, anisotropic filtering, sharpening, preferred GPU, shader cache, GameMode and an on-screen overlay.
 - Automatic Steam library detection across all drives.
 - Live GPU usage, temperature, memory, clocks and power.
-- Installed driver version and update notice on `apt` systems.
+- Installed driver version, updates and the versions recommended for your card on Ubuntu-based systems.
 
 ## Install
 

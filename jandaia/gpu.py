@@ -2,7 +2,6 @@
 
 import ctypes as C
 import re
-import subprocess
 from pathlib import Path
 
 
@@ -28,23 +27,6 @@ def suspended():
         return Path(f"/sys/bus/pci/devices/{bus}/power/runtime_status").read_text().strip() == "suspended"
     except OSError:
         return False
-
-
-def driver_package():
-    """(pacote, versão instalada, versão disponível) em sistemas com apt."""
-    try:
-        out = subprocess.run(["dpkg-query", "-W", "-f", "${Package} ${Version} ${db:Status-Abbrev}\n",
-                              "nvidia-driver-*"], capture_output=True, text=True, timeout=10).stdout
-        for line in out.splitlines():
-            m = re.match(r"(nvidia-driver-\d+\S*) (\S+) ii", line)
-            if m:
-                policy = subprocess.run(["apt-cache", "policy", m[1]], capture_output=True, text=True,
-                                        timeout=20, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}).stdout
-                c = re.search(r"Candidate: (\S+)", policy)
-                return m[1], m[2], c[1] if c else m[2]
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    return None
 
 
 def plausible_power(watts, limit):

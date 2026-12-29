@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from jandaia import admin  # noqa: E402
+from jandaia import drivers as D  # noqa: E402
 from jandaia import steam as S  # noqa: E402
 from jandaia import updater as U  # noqa: E402
 from jandaia.catalog import APP, SETTINGS, build_launch, clean  # noqa: E402
@@ -349,6 +350,64 @@ class Helper(unittest.TestCase):
         with mock.patch.object(subprocess, "run", return_value=mock.Mock(returncode=126)), \
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(admin.AdminError, "permissão"):
             admin.run("driver-refresh")
+
+
+class Drivers(unittest.TestCase):
+    DEVICES = """== /sys/devices/pci0000:00/0000:01:00.0 ==
+modalias : pci:v000010DE
+vendor   : NVIDIA Corporation
+driver   : nvidia-driver-580-server-open - distro non-free
+driver   : nvidia-driver-620-open - distro non-free recommended
+driver   : nvidia-driver-580 - distro non-free
+driver   : nvidia-driver-580-open - distro non-free
+driver   : xserver-xorg-video-nouveau - distro free builtin
+"""
+    POLICY = """nvidia-driver-580:
+  Installed: (none)
+  Candidate: 580.2-0ubuntu1
+nvidia-driver-580-open:
+  Installed: 580.1-0ubuntu1
+  Candidate: 580.2-0ubuntu1
+  Version table:
+     580.2-0ubuntu1 500
+nvidia-driver-580-server-open:
+  Installed: (none)
+  Candidate: 580.2-0ubuntu1
+nvidia-driver-620-open:
+  Installed: (none)
+  Candidate: 620.5-0ubuntu1
+"""
+
+    def available(self, devices=DEVICES, installed=("nvidia-driver-580-open",)):
+        def run(program, *_a, **_k):
+            return {"ubuntu-drivers": devices, "apt-cache": self.POLICY}[program]
+        with mock.patch.object(D, "_run", run), mock.patch.object(D, "installed_packages", lambda: list(installed)), \
+                mock.patch.object(shutil, "which", return_value="/x"):
+            return D.available()
+
+    def test_order_and_flags(self):
+        found = self.available()
+        self.assertEqual([d.package[14:] for d in found], ["620-open", "580-open", "580", "580-server-open"])
+        self.assertEqual([d.package[14:] for d in found if d.recommended], ["620-open"])
+        self.assertEqual([(d.package[14:], d.update) for d in found if d.installed], [("580-open", True)])
+
+    def test_summary(self):
+        text = D.summary(self.available())
+        self.assertIn("atualização para o seu driver: 580.2.", text)
+        self.assertIn("recomenda o driver 620", text)
+        same = [D.Driver("nvidia-driver-620-open", "620.5", "620.5", True)]
+        self.assertEqual(D.summary(same), "O driver 620 está em dia.")
+        self.assertIn("não foi instalado", D.summary([D.Driver("nvidia-driver-620-open", "620.5")]))
+
+    def test_without_ubuntu_drivers(self):
+        self.assertEqual([d.package for d in self.available(devices="")], ["nvidia-driver-580-open"])
+        with mock.patch.object(shutil, "which", return_value=None):
+            self.assertEqual(D.available(), [])
+
+    def test_debian_name(self):
+        d = D.Driver("nvidia-driver", "550.1-1", "550.1-1")
+        self.assertEqual((d.title, d.branch), ("Driver NVIDIA", 0))
+        self.assertEqual(D.short("1:550.1-1"), "550.1")
 
 
 class Docs(unittest.TestCase):

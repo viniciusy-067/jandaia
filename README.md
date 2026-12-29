@@ -32,7 +32,7 @@ Painel nativo para placas NVIDIA no Linux, familiar para quem vem do Windows.
 - **Configurações globais e por jogo**, aplicadas com um clique e sem digitar comandos.
 - **Biblioteca da Steam** encontrada sozinha, em todos os discos.
 - **Desempenho ao vivo:** uso, temperatura, memória, clocks e consumo.
-- **Driver:** versão instalada e aviso de atualização em sistemas com `apt`.
+- **Driver:** versão instalada, atualizações e versões recomendadas para a sua placa, em sistemas baseados no Ubuntu.
 - **Mesmo visual em qualquer distribuição.**
 
 ![Ajustes por jogo](docs/graficos.png)

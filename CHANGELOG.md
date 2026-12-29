@@ -6,7 +6,12 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ### Adicionado
 
+- Lista das versões do driver para a sua placa, com a instalada e a recomendada, em sistemas baseados no Ubuntu.
 - Botão para procurar atualizações do driver, com a senha pedida pela janela do sistema (pacote `.deb`).
+
+### Corrigido
+
+- A tela de Drivers não diz mais que está tudo em dia quando o sistema recomenda uma versão mais nova.
 
 ## [0.2.0] - 2026-12-29
 
