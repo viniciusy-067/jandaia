@@ -4,6 +4,10 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-29
+
+**A troca de driver é nova.** Ela foi testada com os drivers 580 e 620 em contêiner, mas ainda não em um computador real. Antes de usar, salve seus trabalhos e veja no README como voltar ao driver anterior pelo terminal. Conte como foi, dando certo ou errado: https://github.com/viniciusy-067/jandaia/issues
+
 ### Adicionado
 
 - Instalar e atualizar o driver pela página Drivers, com progresso, em sistemas baseados no Ubuntu (pacote `.deb`). Tudo é conferido e baixado antes, e a troca é recusada se fosse remover outros programas.
