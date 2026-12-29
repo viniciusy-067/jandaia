@@ -4,6 +4,10 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+### Adicionado
+
+- Página Drivers no Debian, Fedora, Arch, openSUSE e derivados: mostra a versão instalada e a disponível, avisa de atualização e indica o comando do sistema e o guia oficial. A instalação pelo app continua só nos sistemas baseados no Ubuntu.
+
 ## [0.5.0] - 2026-12-29
 
 **A troca de driver é nova.** Ela foi testada com os drivers 580 e 620 em contêiner, mas ainda não em um computador real. Antes de usar, salve seus trabalhos e veja no README como voltar ao driver anterior pelo terminal. Conte como foi, dando certo ou errado: https://github.com/viniciusy-067/jandaia/issues

@@ -32,7 +32,7 @@ Painel nativo para placas NVIDIA no Linux, familiar para quem vem do Windows.
 - **Configurações globais e por jogo**, aplicadas com um clique e sem digitar comandos.
 - **Biblioteca da Steam** encontrada sozinha, em todos os discos.
 - **Desempenho ao vivo:** uso, temperatura, memória, clocks e consumo.
-- **Driver:** instalar, atualizar e voltar ao anterior com um clique, em sistemas baseados no Ubuntu (pacote `.deb`).
+- **Driver:** instalar, atualizar e voltar ao anterior com um clique, em sistemas baseados no Ubuntu (pacote `.deb`). No Debian, Fedora, Arch, openSUSE e derivados, mostra a versão instalada, a disponível e o caminho oficial para atualizar.
 - **Saúde do driver:** mostra problemas com kernel, Secure Boot e instalação, e como corrigir.
 - **Ícone na barra**, com avisos de versão nova do app e do driver, como a Steam.
 - **Mesmo visual em qualquer distribuição.**
@@ -112,6 +112,7 @@ Todos começam em **Controlado pelo aplicativo**, que não altera nada.
 |---|---|
 | Zorin OS 18, X11, notebook com RTX 3050, driver 580 | App e leituras da placa testados |
 | Debian 13, Fedora e Arch | AppImage testado a cada mudança, sem placa NVIDIA |
+| Debian 13, Fedora, Arch e openSUSE | Consulta de drivers testada a cada mudança com os repositórios reais, em contêiner |
 | Ubuntu 24.04 | `.deb` testado a cada mudança, sem placa NVIDIA |
 | Wayland, KDE, placas de desktop, RTX 40 e 50 | [Procuramos quem teste](https://github.com/viniciusy-067/jandaia/issues/3) |
 | Jogos com os ajustes aplicados | [Em validação](https://github.com/viniciusy-067/jandaia/issues/1) |

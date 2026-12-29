@@ -465,8 +465,82 @@ nvidia-driver-620-open:
 
     def test_debian_name(self):
         d = D.Driver("nvidia-driver", "550.1-1", "550.1-1")
-        self.assertEqual((d.title, d.branch), ("Driver NVIDIA", 0))
+        self.assertEqual((d.title, d.branch, d.kind), ("Driver 550", 550, ""))
+        self.assertEqual(D.Driver("nvidia-driver").title, "Driver NVIDIA")
         self.assertEqual(D.short("1:550.1-1"), "550.1")
+        self.assertEqual(D.short("580.1_k6.12.0_1-1.4"), "580.1")
+
+    def distro(self, folder, text):
+        root = Path(folder)
+        (root / "etc").mkdir(exist_ok=True)
+        (root / "etc/os-release").write_text(text)
+        return root
+
+    def test_family(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(D.family(d), "")
+            for text, expected in (('ID=zorin\nID_LIKE="ubuntu debian"\n', "ubuntu"), ("ID=debian\n", "debian"),
+                                   ('ID="nobara"\nID_LIKE="rhel centos fedora"\n', "fedora"),
+                                   ("ID=cachyos\nID_LIKE=arch\n", "arch"),
+                                   ('ID="opensuse-leap"\nID_LIKE="suse opensuse"\n', "suse"),
+                                   ("ID=nixos\nVARIANT_ID=arch\n", "")):
+                self.assertEqual(D.family(self.distro(d, text)), expected, text)
+
+    def test_guide(self):
+        found = [D.Driver("nvidia-utils", "620.5", "620.5")]
+        with tempfile.TemporaryDirectory() as d:
+            for text, command in (("ID=arch", "sudo pacman -Syu"), ("ID=nixos", ""),
+                                  ('ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"', "sudo zypper dup"),
+                                  ('ID="opensuse-leap"\nID_LIKE="suse opensuse"', "sudo zypper update"),
+                                  ("ID=fedora", "sudo dnf upgrade --refresh")):
+                root = self.distro(d, text)
+                self.assertEqual(D.guide(found, root).command, command)
+                # Sem o driver, o pacote depende da placa: só o guia oficial.
+                self.assertEqual(D.guide([], root).command, "")
+                self.assertTrue(D.guide([], root).url.startswith("https://"))
+            (root / "run").mkdir()
+            (root / "run/ostree-booted").touch()
+            self.assertEqual(D.guide(found, root).command, "rpm-ostree upgrade")
+
+    def other(self, name, answers):
+        def run(*command, **_k):
+            return answers.get(command[0] + (" " + command[1] if command[0] == "pacman" else ""), "")
+        with mock.patch.object(D, "family", lambda: name), mock.patch.object(D, "_run", run), \
+                mock.patch.object(shutil, "which", return_value="/x"):
+            return [(d.package, d.version, d.installed, d.update) for d in D.available()]
+
+    def test_fedora(self):
+        listed = "akmod-nvidia-580xx|580.9\nakmod-nvidia|620.10\nakmod-nvidia|615.78\n"
+        missing = "package akmod-nvidia is not installed\n"
+        self.assertEqual(self.other("fedora", {"rpm": missing, "dnf": listed}),
+                         [("akmod-nvidia", "620.10", "", False), ("akmod-nvidia-580xx", "580.9", "", False)])
+        self.assertEqual(self.other("fedora", {"rpm": missing + "akmod-nvidia-580xx|580.9\n", "dnf": listed}),
+                         [("akmod-nvidia-580xx", "580.9", "580.9", False)])
+        # A lista guardada pelo sistema pode ser mais antiga que o driver instalado.
+        self.assertEqual(self.other("fedora", {"rpm": "akmod-nvidia|620.11\n", "dnf": listed}),
+                         [("akmod-nvidia", "620.11", "620.11", False)])
+        self.assertEqual(self.other("fedora", {}), [])
+
+    def test_arch(self):
+        listed = "Repository      : extra\nName            : nvidia-utils\nVersion         : 620.5-2\n"
+        self.assertEqual(self.other("arch", {"pacman -Q": "lib32-nvidia-utils 620.4-1\nnvidia-utils 620.4-1\n",
+                                             "pacman -Si": listed}), [("nvidia-utils", "620.5", "620.4", True)])
+        self.assertEqual(self.other("arch", {"pacman -Q": "nvidia-utils 620.5-1\n", "pacman -Si": listed}),
+                         [("nvidia-utils", "620.5", "620.5", False)])  # só refeito para outro kernel
+        self.assertEqual(self.other("arch", {"pacman -Q": "nvidia-580xx-utils 580.9-1\n", "pacman -Si": listed}),
+                         [("nvidia-580xx-utils", "580.9", "580.9", False)])
+
+    def test_suse(self):
+        row = '<solvable status="x" name="{}" kind="package" edition="{}" arch="x86_64" repository="r"/>\n'
+        listed = (row.format("nvidia-open-driver-G07-signed-kmp-default", "620.5_k7.3.10_1-1.4")
+                  + row.format("nvidia-open-driver-G07-signed-kmp-longterm", "620.5_k6.18_1-1.4")
+                  + row.format("nvidia-open-driver-G06-signed-kmp-default", "580.9_k7.3.10_1-1.6")
+                  + row.format("nvidia-settings", "580.9-1.1"))
+        new, old = "nvidia-open-driver-G07-signed", "nvidia-open-driver-G06-signed"
+        self.assertEqual(self.other("suse", {"zypper": listed}), [(new, "620.5", "", False), (old, "580.9", "", False)])
+        self.assertEqual(self.other("suse", {"zypper": listed, "rpm": "nvidia-open-driver-G06-signed-kmp-default|"
+                                             "580.8_k7.3.9_1\nnvidia-settings|580.9\n"}), [(old, "580.9", "580.8", True)])
+        self.assertEqual(D.Driver(new, "620.5").kind, "Módulo aberto")
 
 
 class Docs(unittest.TestCase):

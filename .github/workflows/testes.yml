@@ -67,6 +67,18 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker run --rm --init -v "$PWD:/src:ro" ubuntu:24.04 sh /src/tests/driver_check.sh
 
+  consulta:
+    name: Consulta de drivers no ${{ matrix.imagem }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        imagem: ["debian:13", "fedora:latest", "archlinux:latest", "opensuse/tumbleweed", "opensuse/leap:16.0"]
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/src:ro" ${{ matrix.imagem }} sh /src/tests/distro_check.sh
+
   appimage:
     name: Montar AppImage
     runs-on: ubuntu-24.04
