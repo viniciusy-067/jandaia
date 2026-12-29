@@ -4,6 +4,8 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-12-29
+
 ### Adicionado
 
 - Lista das versões do driver para a sua placa, com a instalada e a recomendada, em sistemas baseados no Ubuntu.
