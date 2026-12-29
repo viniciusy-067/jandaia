@@ -1,0 +1,51 @@
+name: Problema / Bug report
+description: Algo não funcionou como deveria. English is welcome.
+title: "[Problema] "
+labels: [bug]
+body:
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu? / What happened?
+      description: Conte o que você fez, o que esperava e o que apareceu.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Jandaia / Jandaia version
+      description: Aparece em Ajustes > Sobre.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: instalacao
+    attributes:
+      label: Como instalou? / Installed from
+      options: [Pacote .deb, AppImage, Código-fonte / Source]
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: Distribuição e ambiente gráfico / Distribution and desktop
+      placeholder: Zorin OS 18, GNOME, X11
+    validations:
+      required: true
+  - type: input
+    id: placa
+    attributes:
+      label: Placa e driver / GPU and driver
+      placeholder: RTX 3050 Laptop, driver 580.196.07
+    validations:
+      required: true
+  - type: input
+    id: jogo
+    attributes:
+      label: Jogo e versão do Proton, se houver / Game and Proton version
+  - type: textarea
+    id: registro
+    attributes:
+      label: Mensagens do terminal / Terminal output
+      description: Abra com o comando `jandaia` e copie o que aparecer. Confira antes se não há dados pessoais.
+      render: text

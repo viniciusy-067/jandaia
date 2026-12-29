@@ -1,42 +1,50 @@
+<div align="center">
+
+<img src="data/io.github.viniciusy_067.Jandaia.svg" width="112" alt="">
+
 # Jandaia
 
-Painel nativo para placas NVIDIA no Linux, com uma organização familiar para quem acabou de sair do Windows.
+Painel nativo para placas NVIDIA no Linux, familiar para quem vem do Windows.
 
-*[English below](#english)*
+[![Testes](https://github.com/viniciusy-067/jandaia/actions/workflows/testes.yml/badge.svg?branch=main)](https://github.com/viniciusy-067/jandaia/actions/workflows/testes.yml)
+[![Versão](https://img.shields.io/github/v/release/viniciusy-067/jandaia?label=vers%C3%A3o)](https://github.com/viniciusy-067/jandaia/releases/latest)
+[![Licença](https://img.shields.io/github/license/viniciusy-067/jandaia?label=licen%C3%A7a)](LICENSE)
+
+**Português** · [English](README.en.md)
 
 ![Tela inicial](docs/inicio.png)
 
-![Tela de ajustes por jogo](docs/graficos.png)
+</div>
 
 > Projeto da comunidade, **sem vínculo com a NVIDIA**. NVIDIA, GeForce, DLSS e G-SYNC são marcas da NVIDIA Corporation.
 
-## O que faz
+- [Recursos](#recursos)
+- [Instalar](#instalar)
+- [Usar](#usar)
+- [Ajustes disponíveis](#ajustes-disponíveis)
+- [Compatibilidade](#compatibilidade)
+- [Problemas comuns](#problemas-comuns)
+- [Como funciona](#como-funciona)
+- [Desenvolvimento](#desenvolvimento)
 
-- **Ajustes globais e por jogo:** DLSS, limite de FPS, sincronização vertical, filtragem anisotrópica, nitidez, placa preferencial, cache de sombreador, modo de jogo e estatísticas na tela.
-- **Biblioteca da Steam** detectada sozinha, em todos os discos.
-- **Desempenho:** uso, temperatura, memória, clocks e consumo.
-- **Drivers:** versão instalada e aviso de atualização (sistemas com `apt`).
+## Recursos
 
-Escolha, clique em **Aplicar** e abra o jogo pela Steam.
+- **Configurações globais e por jogo**, aplicadas com um clique e sem digitar comandos.
+- **Biblioteca da Steam** encontrada sozinha, em todos os discos.
+- **Desempenho ao vivo:** uso, temperatura, memória, clocks e consumo.
+- **Driver:** versão instalada e aviso de atualização em sistemas com `apt`.
+- **Mesmo visual em qualquer distribuição.**
 
-## Situação
-
-Versão inicial (0.1.0), testada em um notebook com RTX 3050, driver 580, Zorin OS 18 e X11. As opções de DLSS e Smooth Motion seguem a documentação, mas ainda precisam de testes em jogos. Procuramos quem teste em Wayland, em placas de desktop, nas séries RTX 40 e 50 e em outras distribuições.
-
-Limitações conhecidas:
-
-- só jogos da Steam, por enquanto;
-- interface só em português;
-- a Steam em Flatpak ainda não é compatível, e os jogos dela não aparecem;
-- alguns ajustes valem só para OpenGL ou só para jogos via Proton, como indicado na tela.
+![Ajustes por jogo](docs/graficos.png)
 
 ## Instalar
 
-### Ubuntu 24.04, Zorin OS 18, Mint 22, Debian 13 e derivados
+### Ubuntu, Zorin OS, Linux Mint, Debian e derivados
+
+Ubuntu 24.04, Zorin OS 18, Mint 22, Debian 13 ou mais novos. Este comando baixa e instala:
 
 ```sh
-curl -fLO https://github.com/viniciusy-067/jandaia/releases/latest/download/jandaia.deb
-sudo apt install ./jandaia.deb
+curl -fLO https://github.com/viniciusy-067/jandaia/releases/latest/download/jandaia.deb && sudo apt install ./jandaia.deb
 ```
 
 ### Outras distribuições (AppImage)
@@ -51,11 +59,68 @@ chmod +x Jandaia-x86_64.AppImage
 
 Prefere não usar o terminal? Baixe pela [página de versões](https://github.com/viniciusy-067/jandaia/releases/latest).
 
-O MangoHud e o GameMode são opcionais, mas alguns ajustes dependem deles.
+O [MangoHud](https://github.com/flightlessmango/MangoHud) e o [GameMode](https://github.com/FeralInteractive/gamemode) são opcionais, mas alguns ajustes dependem deles. O app avisa quando faltarem.
 
-**Antes de desinstalar**, use *Ajustes > Remover o Jandaia de todos os jogos*. Sem isso, a Steam continuará chamando um programa que não existe mais.
+### Desinstalar
 
-### Montar a partir do código
+1. No app, use **Ajustes > Remover o Jandaia de todos os jogos**. Sem isso, a Steam continuará chamando um programa que não existe mais, e os jogos podem não abrir.
+2. Rode `sudo apt remove jandaia` ou apague o AppImage e a pasta `~/.local/share/jandaia`.
+
+## Usar
+
+1. Abra **Gráficos** e escolha um jogo, ou vá em **Configurações globais** para valer em todos.
+2. Mude o que quiser e clique em **Aplicar**. Na primeira vez de cada jogo, a Steam precisa ser reiniciada.
+3. Abra o jogo pela Steam, como sempre. O Jandaia não precisa ficar aberto.
+
+## Ajustes disponíveis
+
+| Ajuste | Opções | Onde vale | Como é aplicado |
+|---|---|---|---|
+| Substituição do DLSS: versão | Mais recente | Proton | `PROTON_ENABLE_NGX_UPDATER` |
+| Substituição do DLSS: modo de super resolução | DLAA, Qualidade, Equilibrado, Desempenho, Ultradesempenho | Proton | DXVK-NVAPI |
+| Substituição do DLSS: predefinição do modelo | Recomendada a Predefinição E | Proton | DXVK-NVAPI |
+| Indicador do DLSS na tela | Mostrar, Ocultar | Proton e nativos | DXVK-NVAPI, `__NGX_SHOW_INDICATOR` |
+| Smooth Motion | Ativado | Depende da placa | `NVPRESENT_ENABLE_SMOOTH_MOTION` |
+| Taxa máxima de quadros | 30 FPS a 240 FPS | Vulkan e OpenGL | MangoHud (sem ele, `DXVK_FRAME_RATE`) |
+| Sincronização vertical | Ativada, Desativada, Rápida, Adaptável | Vulkan e OpenGL | MangoHud |
+| G-SYNC / taxa variável (OpenGL) | Permitir, Bloquear | OpenGL | `__GL_GSYNC_ALLOWED`, `__GL_VRR_ALLOWED` |
+| Filtragem anisotrópica | 2x, 4x, 8x, 16x | Vulkan e OpenGL | MangoHud |
+| Nitidez da imagem | Desativada, Leve, Média, Forte | Driver NVIDIA | `__GL_SHARPEN_ENABLE`, `__GL_SHARPEN_VALUE` |
+| Processador gráfico preferencial | Processador NVIDIA de alto desempenho, Gráficos integrados | Notebooks com duas placas | PRIME |
+| Otimização segmentada (OpenGL) | Ativada, Desativada | OpenGL | `__GL_THREADED_OPTIMIZATIONS` |
+| Tamanho do cache de sombreador | 10 GB, 50 GB, Ilimitado | Driver NVIDIA | `__GL_SHADER_DISK_CACHE_*` |
+| Modo de jogo do sistema | Ativado | Todos | GameMode |
+| Estatísticas na tela | Só FPS, Completa, Desativada | Vulkan e OpenGL | MangoHud |
+
+Todos começam em **Controlado pelo aplicativo**, que não altera nada.
+
+## Compatibilidade
+
+| Ambiente | Situação |
+|---|---|
+| Zorin OS 18, X11, notebook com RTX 3050, driver 580 | App e leituras da placa testados |
+| Debian 13, Fedora e Arch | AppImage testado a cada mudança, sem placa NVIDIA |
+| Ubuntu 24.04 | `.deb` testado a cada mudança, sem placa NVIDIA |
+| Wayland, KDE, placas de desktop, RTX 40 e 50 | [Procuramos quem teste](https://github.com/viniciusy-067/jandaia/issues/3) |
+| Jogos com os ajustes aplicados | [Em validação](https://github.com/viniciusy-067/jandaia/issues/1) |
+| Steam em Flatpak | [Ainda não](https://github.com/viniciusy-067/jandaia/issues/6) |
+| Lutris e Heroic | [Ainda não](https://github.com/viniciusy-067/jandaia/issues/5) |
+
+## Problemas comuns
+
+**`Arquivo sem suporte ./jandaia.deb`:** o arquivo não está na pasta atual. Use o comando de instalação completo, que baixa e instala.
+
+**Um jogo não abre depois de remover o app:** na Steam, abra Propriedades do jogo e apague o trecho `jandaia-run` das opções de inicialização. O arquivo original fica guardado ao lado do `localconfig.vdf`, com `.jandaia-` e a data no nome.
+
+**Meu jogo não aparece:** por enquanto, só entram jogos instalados pela Steam que não seja Flatpak.
+
+**O consumo aparece como "Não informado":** algumas placas de notebook relatam valores impossíveis em repouso, e o Jandaia os descarta.
+
+## Como funciona
+
+O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Nada fica rodando em segundo plano, e o app não pede senha de administrador.
+
+## Desenvolvimento
 
 ```sh
 git clone https://github.com/viniciusy-067/jandaia
@@ -65,15 +130,9 @@ cd jandaia
 ./build-appimage.sh    # gera o AppImage (precisa do Docker)
 ```
 
-## Como funciona
+Para abrir sem instalar, é preciso ter GTK 4, libadwaita 1.4 ou mais novo e PyGObject.
 
-O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Nada fica rodando em segundo plano, e o app não pede senha de administrador.
-
-Veja [CONTRIBUTING.md](CONTRIBUTING.md) para ajudar.
-
-## English
-
-Jandaia is a native Linux panel for NVIDIA cards, laid out to feel familiar to people coming from Windows: global and per-game settings (DLSS overrides, FPS limit, V-Sync, sharpening, preferred GPU and more), Steam library detection, and live monitoring. It is an early release, tested on a single RTX 3050 laptop on X11, and the interface is in Portuguese for now. Translations and testers are very welcome. Not affiliated with NVIDIA.
+[Como ajudar](CONTRIBUTING.md) · [Mudanças](CHANGELOG.md) · [Próximas fases](https://github.com/viniciusy-067/jandaia/milestones) · [Segurança](SECURITY.md)
 
 ## Licença
 
