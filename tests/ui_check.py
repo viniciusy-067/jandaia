@@ -59,6 +59,9 @@ A.drivers.available = lambda: [
     A.drivers.Driver("nvidia-driver-580-open", "580.2-1", "580.1-1"),
     A.drivers.Driver("nvidia-driver-580-server", "580.2-1")]
 
+A.health.check = lambda: [A.health.Check("Secure Boot", "ok", "Desligado."),
+                          A.health.Check("Espaço em disco", "warning", "Restam 1.0 GB & pouco <espaço>.")]
+
 RealSteam = S.Steam
 RealSteam.running = lambda self: False
 S.Steam = lambda: RealSteam(tmp.name)
@@ -128,6 +131,9 @@ class Check(A.App):
         def drivers_done():
             assert requested == ["driver-refresh"] and w.refresh_btn.get_sensitive(), requested
             assert "recomenda o driver 620" in w.update_row.get_subtitle(), w.update_row.get_subtitle()
+
+            assert w.health_row.get_subtitle() == "1 item precisa de atenção." and w.health_row.get_expanded()
+            assert len(w.health_items) == 2, "a verificação repetida não pode duplicar itens"
 
             def rows():
                 return len(list(w.versions.observe_children()))

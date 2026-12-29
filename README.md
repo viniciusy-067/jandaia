@@ -33,6 +33,7 @@ Painel nativo para placas NVIDIA no Linux, familiar para quem vem do Windows.
 - **Biblioteca da Steam** encontrada sozinha, em todos os discos.
 - **Desempenho ao vivo:** uso, temperatura, memória, clocks e consumo.
 - **Driver:** versão instalada, atualizações e versões recomendadas para a sua placa, em sistemas baseados no Ubuntu.
+- **Saúde do driver:** mostra problemas com kernel, Secure Boot e instalação, e como corrigir.
 - **Ícone na barra**, com avisos de versão nova do app e do driver, como a Steam.
 - **Mesmo visual em qualquer distribuição.**
 

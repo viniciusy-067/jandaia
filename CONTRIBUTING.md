@@ -15,6 +15,7 @@ Informe a placa, a versão do driver, a distribuição, X11 ou Wayland, o jogo, 
 | `jandaia/steam.py` | Biblioteca e opções de inicialização da Steam |
 | `jandaia/gpu.py` | Leituras da placa (NVML) |
 | `jandaia/drivers.py` | Versões do driver oferecidas pela distribuição |
+| `jandaia/health.py` | Verificação da saúde do driver |
 | `jandaia/tray.py` | Ícone na barra |
 | `jandaia/options.py` | Preferências do app e início com o sistema |
 | `jandaia/app.py` | Interface |
