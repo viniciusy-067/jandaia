@@ -24,6 +24,13 @@ Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `b
 - O arquivo da Steam só é alterado com ela fechada e com cópia de segurança.
 - Não use logotipos, ícones ou imagens da NVIDIA.
 - Rode os testes: `python3 -m unittest discover -s tests`
+- Mudou a interface? Rode também `python3 tests/ui_check.py`, que usa uma Steam falsa e não toca na sua.
+
+## Fluxo
+
+1. Escolha ou abra uma issue.
+2. Crie uma branch e faça uma mudança por pull request, citando a issue.
+3. O merge na `main` acontece depois que todos os testes automáticos passarem.
 
 ## Boas primeiras tarefas
 
