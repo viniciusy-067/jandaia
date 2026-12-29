@@ -158,7 +158,7 @@ def build_launch(values, has_program=lambda name: True):
         env["MANGOHUD_CONFIG"] = ",".join(hud)
         wrap.append("mangohud")
     elif "fps_limit" in v:
-        env["DXVK_FRAME_RATE"] = v["fps_limit"]  # alternativa sem MangoHud
+        env["DXVK_FRAME_RATE"] = "1"  # alternativa sem MangoHud
 
     if v.get("gamemode") == "on" and has_program("gamemoderun"):
         wrap.insert(0, "gamemoderun")
