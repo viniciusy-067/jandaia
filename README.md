@@ -78,7 +78,7 @@ O [MangoHud](https://github.com/flightlessmango/MangoHud) e o [GameMode](https:/
 |---|---|---|---|
 | Substituição do DLSS: versão | Mais recente | Proton | `PROTON_ENABLE_NGX_UPDATER` |
 | Substituição do DLSS: modo de super resolução | DLAA, Qualidade, Equilibrado, Desempenho, Ultradesempenho | Proton | DXVK-NVAPI |
-| Substituição do DLSS: predefinição do modelo | Recomendada a Predefinição E | Proton | DXVK-NVAPI |
+| Substituição do DLSS: predefinição do modelo | Recomendada, M, L, K, J, F, E | Proton | DXVK-NVAPI |
 | Indicador do DLSS na tela | Mostrar, Ocultar | Proton e nativos | DXVK-NVAPI, `__NGX_SHOW_INDICATOR` |
 | Smooth Motion | Ativado | Depende da placa | `NVPRESENT_ENABLE_SMOOTH_MOTION` |
 | Taxa máxima de quadros | 30 FPS a 240 FPS | Vulkan e OpenGL | MangoHud (sem ele, `DXVK_FRAME_RATE`) |
