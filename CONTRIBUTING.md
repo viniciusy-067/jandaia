@@ -15,6 +15,8 @@ Informe a placa, a versão do driver, a distribuição, X11 ou Wayland, o jogo, 
 | `jandaia/steam.py` | Biblioteca e opções de inicialização da Steam |
 | `jandaia/gpu.py` | Leituras da placa (NVML) |
 | `jandaia/drivers.py` | Versões do driver oferecidas pela distribuição |
+| `jandaia/tray.py` | Ícone na barra |
+| `jandaia/options.py` | Preferências do app e início com o sistema |
 | `jandaia/app.py` | Interface |
 | `helper/` | Programa que roda como administrador e as permissões dele |
 
@@ -28,6 +30,7 @@ Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `b
 - Não use logotipos, ícones ou imagens da NVIDIA.
 - Rode os testes: `python3 -m unittest discover -s tests`
 - Mudou a interface? Rode também `python3 tests/ui_check.py`, que usa uma Steam falsa e não toca na sua.
+- Mudou o ícone na barra? Rode `dbus-run-session -- python3 tests/tray_check.py`, que usa uma barra falsa.
 
 ## Fluxo
 

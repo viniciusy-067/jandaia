@@ -33,6 +33,7 @@ Painel nativo para placas NVIDIA no Linux, familiar para quem vem do Windows.
 - **Biblioteca da Steam** encontrada sozinha, em todos os discos.
 - **Desempenho ao vivo:** uso, temperatura, memória, clocks e consumo.
 - **Driver:** versão instalada, atualizações e versões recomendadas para a sua placa, em sistemas baseados no Ubuntu.
+- **Ícone na barra**, com avisos de versão nova do app e do driver, como a Steam.
 - **Mesmo visual em qualquer distribuição.**
 
 ![Ajustes por jogo](docs/graficos.png)
@@ -80,6 +81,8 @@ Esqueceu o primeiro passo? Os jogos continuam abrindo: a Steam usa um lançador 
 2. Mude o que quiser e clique em **Aplicar**. Na primeira vez de cada jogo, a Steam precisa ser reiniciada.
 3. Abra o jogo pela Steam, como sempre. O Jandaia não precisa ficar aberto.
 
+Ao fechar a janela, você escolhe se o app continua na barra, perto do relógio. No GNOME puro, isso precisa da extensão [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/); sem ela, fechar encerra o app. Em **Ajustes**, dá para mudar a escolha e ligar o início com o sistema.
+
 ## Ajustes disponíveis
 
 | Ajuste | Opções | Onde vale | Como é aplicado |
@@ -126,7 +129,7 @@ Todos começam em **Controlado pelo aplicativo**, que não altera nada.
 
 ## Como funciona
 
-O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Nada fica rodando em segundo plano, e a senha só é pedida para instalar uma atualização do `.deb` ou procurar atualizações do driver.
+O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Os ajustes não dependem de nada em segundo plano: o ícone na barra é opcional. A senha só é pedida para instalar uma atualização do `.deb` ou procurar atualizações do driver.
 
 ## Desenvolvimento
 

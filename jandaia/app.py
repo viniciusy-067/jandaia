@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -13,10 +14,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, admin, drivers, gpu, steam, updater  # noqa: E402
+from . import APP_ID, __version__, admin, drivers, gpu, options, steam, updater  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
 from .install import install_shim, shim_path  # noqa: E402
 from .profiles import Profiles  # noqa: E402
+from .tray import Tray  # noqa: E402
 
 REPO = updater.REPO
 INHERIT = None
@@ -167,6 +169,8 @@ class Window(Adw.ApplicationWindow):
 
     def __init__(self, app):
         super().__init__(application=app, title="Jandaia", default_width=1180, default_height=780)
+        self.app = app
+        app.window = self
         self.profiles, self.steam = Profiles(), steam.Steam()
         self.drafts = {}  # mudanças ainda não aplicadas, por jogo (None = global)
         self.games = self.steam.games()
@@ -200,7 +204,6 @@ class Window(Adw.ApplicationWindow):
         bar.pack_start(Gtk.Image.new_from_paintable(self.logo(16)))
         bar.pack_start(label("Jandaia"))
         view.add_top_bar(bar)
-        self.new_version = None
         self.banner = Adw.Banner(button_label="Atualizar")
         self.banner.connect("button-clicked", lambda *_: self.offer_update())
         view.add_top_bar(self.banner)
@@ -209,7 +212,9 @@ class Window(Adw.ApplicationWindow):
         self.connect("close-request", self.on_close)
         self.go("home")
         GLib.idle_add(self.refresh_links)
-        if updater.enabled():
+        if app.new_version:
+            self.show_version()
+        elif updater.enabled():
             self.check_update()
 
     # ---------- atualização do app ----------
@@ -225,17 +230,20 @@ class Window(Adw.ApplicationWindow):
 
         def show(version, error):
             if version and not self.updating:
-                self.new_version = version
-                self.banner.set_title(f"Nova versão disponível: Jandaia {version}")
-                self.banner.set_revealed(True)
+                self.app.set_version(version)
                 if asked:
                     self.offer_update()
             elif asked:
                 self.toast(f"Não deu certo: {error}" if error else "Você já está com a versão mais nova.")
         threading.Thread(target=work, daemon=True).start()
 
+    def show_version(self):
+        if not self.updating:
+            self.banner.set_title(f"Nova versão disponível: Jandaia {self.app.new_version}")
+            self.banner.set_revealed(True)
+
     def offer_update(self):
-        version, how = self.new_version, updater.kind()
+        version, how = self.app.new_version, updater.kind()
         if self.updating:
             return
 
@@ -291,7 +299,7 @@ class Window(Adw.ApplicationWindow):
 
     def restart(self, program):
         updater.reopen(program)
-        self.close()
+        self.app.quit()
 
     def refresh_links(self):
         """Atualiza o lançador e troca ligações antigas, que quebrariam ao desinstalar."""
@@ -326,7 +334,10 @@ class Window(Adw.ApplicationWindow):
     def on_nav(self, _list, row):
         if row is None:
             return
-        self.stack.set_visible_child_name(self.PAGES[row.get_index()][0])
+        key = self.PAGES[row.get_index()][0]
+        self.stack.set_visible_child_name(key)
+        if key == "drivers":
+            self.app.drivers_seen()
         self.update_monitor()
 
     def update_monitor(self):
@@ -341,7 +352,42 @@ class Window(Adw.ApplicationWindow):
             self.toast("Espere a atualização terminar.")
             return True
         self.stop_monitor()
-        return False
+        keep = options.get("background")
+        if not self.app.tray.ready or keep is False:
+            self.app.quit()
+            return False
+        if keep is None:
+            self.ask("Manter o Jandaia na barra?",
+                     "A janela fecha, e o Jandaia continua no ícone perto do relógio, para avisar de "
+                     "atualizações. Os ajustes dos jogos valem dos dois jeitos. Você pode mudar em Ajustes.",
+                     (("ok", "Manter na barra"), ("quit", "Encerrar")), self.choose_background, "ok")
+        else:
+            self.hide_to_tray()
+        return True
+
+    def choose_background(self, answer):
+        keep = answer == "ok"
+        self.save_option("background", keep)
+        self.background_row.set_active(keep)
+        if keep:
+            self.hide_to_tray()
+        else:
+            self.app.quit()
+
+    def hide_to_tray(self):
+        self.stop_monitor()
+        self.set_visible(False)
+
+        def release():
+            if not self.is_visible():
+                self.unrealize()  # devolve a memória de vídeo e deixa a placa repousar
+        GLib.timeout_add(300, release)
+
+    def save_option(self, key, value):
+        try:
+            options.put(key, value)
+        except OSError as e:
+            self.toast(f"Não foi possível salvar: {e}")
 
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=4))
@@ -471,6 +517,7 @@ class Window(Adw.ApplicationWindow):
     def load_drivers(self):
         def show(found, version):
             self.driver_list = found
+            self.app.set_drivers(found)
             current = next((d for d in found if d.installed), None)
             self.driver_row.set_subtitle((version or "não carregado") + (f" ({current.package})" if current else ""))
             self.update_row.set_subtitle(drivers.summary(found))
@@ -647,6 +694,19 @@ class Window(Adw.ApplicationWindow):
         row.add_suffix(button("Remover", self.unlink_all, "caps"))
         group.add(row)
         p.append(group)
+        self.tray_group = group = Adw.PreferencesGroup(title="Segundo plano")
+        self.background_row = Adw.SwitchRow(title="Continuar na barra ao fechar a janela",
+                                            subtitle="Para encerrar, use Sair no menu do ícone.",
+                                            active=options.get("background") is not False)
+        self.background_row.connect("notify::active",
+                                    lambda r, _p: self.save_option("background", r.get_active()))
+        group.add(self.background_row)
+        row = Adw.SwitchRow(title="Iniciar com o sistema", subtitle="Abre direto na barra, sem mostrar a janela.",
+                            active=options.autostart())
+        row.connect("notify::active", self.on_autostart)
+        group.add(row)
+        p.append(group)
+        self.tray_changed()
         group = Adw.PreferencesGroup(title="Atualizações")
         row = Adw.SwitchRow(title="Avisar quando houver versão nova",
                             subtitle="Consulta a página do projeto no máximo uma vez por dia.",
@@ -664,6 +724,20 @@ class Window(Adw.ApplicationWindow):
         group.add(row)
         p.append(group)
         return scrolled(p)
+
+    def on_autostart(self, row, _p):
+        if row.get_active() == options.autostart():
+            return
+        try:
+            options.set_autostart(row.get_active())
+        except OSError as e:
+            self.toast(f"Não foi possível salvar: {e}")
+            row.set_active(options.autostart())
+
+    def tray_changed(self):
+        self.tray_group.set_description("" if self.app.tray.ready else
+                                        "Seu ambiente não está mostrando ícones na barra, então fechar a janela "
+                                        "encerra o app. No GNOME, a extensão AppIndicator resolve.")
 
     # ---------- gráficos ----------
     def open_game(self, game):
@@ -830,8 +904,15 @@ class Window(Adw.ApplicationWindow):
 
 
 class App(Adw.Application):
-    def __init__(self):
+    HOUR = 3600
+    TRAY_WAIT = 90  # ao ligar o computador, a barra pode demorar a aparecer
+
+    def __init__(self, background=False):
         super().__init__(application_id=APP_ID)
+        self.background = background
+        self.window = self.tray = self.new_version = None
+        self.driver_news = ""
+        self.hours = 0
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -843,10 +924,115 @@ class App(Adw.Application):
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
             str(Path(__file__).resolve().parent / "icons"))
         Gtk.Window.set_default_icon_name(APP_ID)
+        self.tray = Tray(self.get_dbus_connection(), self.show, self.tray_changed)
+        self.refresh_tray()
+        GLib.timeout_add_seconds(self.HOUR, self.look_for_news)
+        try:
+            options.refresh_autostart()
+        except OSError:
+            pass
 
     def do_activate(self):
-        (self.get_active_window() or Window(self)).present()
+        if self.background:
+            self.background = False
+            self.hold()  # sem janela, o GTK encerraria o app
+            GLib.timeout_add_seconds(self.TRAY_WAIT, self.leave_if_hidden)
+            self.look_for_news()
+        else:
+            self.show()
+
+    def leave_if_hidden(self):
+        """Sem ícone e sem janela, o app ficaria escondido: encerra."""
+        if not self.window and not self.tray.ready:
+            self.quit()
+        return False
+
+    # ---------- barra ----------
+    def show(self, *_):
+        window = self.window or Window(self)
+        token = self.tray.take_token()
+        if token:
+            window.set_startup_id(token)
+        window.present()
+        window.update_monitor()
+        return window
+
+    def show_drivers(self):
+        self.show().go("drivers")
+
+    def show_performance(self):
+        window = self.show()
+        window.go("system")
+        window.system_tabs.set_visible_child_name("performance")
+
+    def leave(self):
+        if self.window and self.window.updating:
+            self.show().toast("Espere a atualização terminar.")
+        else:
+            self.quit()
+
+    def tray_changed(self):
+        if self.window:
+            self.window.tray_changed()
+
+    def refresh_tray(self):
+        pending = self.driver_news and self.driver_news != options.get("driver_seen")
+        items = [("Abrir o Jandaia", self.show),
+                 ("Drivers (novidade para a sua placa)" if self.driver_news else "Drivers", self.show_drivers),
+                 ("Desempenho", self.show_performance), None, ("Sair", self.leave)]
+        if self.new_version:
+            items.insert(0, (f"Atualizar para o Jandaia {self.new_version}",
+                             lambda: self.show().offer_update()))
+        self.tray.update(items, bool(pending or self.new_version))
+
+    # ---------- novidades ----------
+    def set_version(self, version):
+        self.new_version = version
+        self.refresh_tray()
+        if self.window:
+            self.window.show_version()
+
+    def set_drivers(self, found):
+        self.driver_news = drivers.news(found)
+        self.refresh_tray()
+        if self.window and self.window.is_visible() and self.window.stack.get_visible_child_name() == "drivers":
+            self.drivers_seen()
+
+    def drivers_seen(self):
+        """A pessoa já viu a novidade: tira o aviso do ícone até surgir outra."""
+        if self.driver_news and self.driver_news != options.get("driver_seen"):
+            try:
+                options.put("driver_seen", self.driver_news)
+            except OSError:
+                return
+            self.refresh_tray()
+
+    def look_for_news(self):
+        """Roda a cada hora, mas consulta a internet e os pacotes uma vez por dia."""
+        with_drivers, self.hours = self.hours % 24 == 0, self.hours + 1
+
+        def work():
+            version = None
+            try:
+                version = updater.check() if updater.enabled() else None
+            except (updater.UpdateError, OSError):
+                pass  # sem internet: tenta de novo na próxima hora
+            if version:
+                GLib.idle_add(self.set_version, version)
+            if with_drivers:
+                GLib.idle_add(self.set_drivers, drivers.available())
+        threading.Thread(target=work, daemon=True).start()
+        return True
 
 
-def main():
-    return App().run(None)
+def main(argv=None):
+    background = "--background" in (sys.argv[1:] if argv is None else argv)
+    app = App(background)
+    if background:
+        try:
+            app.register(None)
+        except GLib.Error:
+            return 1
+        if app.get_is_remote():
+            return 0  # já está aberto: não traz a janela para a frente
+    return app.run(None)

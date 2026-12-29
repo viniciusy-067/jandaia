@@ -28,9 +28,10 @@ jobs:
       - name: Testar antes de publicar
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ./dist/jandaia.deb xvfb xauth
+          sudo apt-get install -y -qq --no-install-recommends ./dist/jandaia.deb dbus xvfb xauth
           /usr/bin/python3 -m unittest discover -s tests
           GSK_RENDERER=cairo xvfb-run -a /usr/bin/python3 tests/ui_check.py
+          GSK_RENDERER=cairo dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/tray_check.py
           docker run --rm -v "$PWD:/src:ro" -w /src debian:13 sh tests/appimage_check.sh dist/Jandaia-x86_64.AppImage
       - name: Publicar
         env:
