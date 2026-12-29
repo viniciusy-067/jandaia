@@ -61,6 +61,12 @@ Prefere não usar o terminal? Baixe pela [página de versões](https://github.co
 
 O [MangoHud](https://github.com/flightlessmango/MangoHud) e o [GameMode](https://github.com/FeralInteractive/gamemode) são opcionais, mas alguns ajustes dependem deles. O app avisa quando faltarem.
 
+### Atualizar
+
+O app avisa quando houver versão nova e atualiza com um clique, sempre com a sua confirmação. A 0.1.0 e a 0.1.1 ainda não têm esse recurso: repita o comando de instalação uma vez.
+
+Para saber da versão nova, o Jandaia abre a página do projeto no GitHub no máximo uma vez por dia. Nenhum dado seu é enviado, e você pode desligar em **Ajustes**.
+
 ### Desinstalar
 
 1. No app, use **Ajustes > Remover o Jandaia de todos os jogos**, para devolver as opções originais da Steam.
@@ -120,7 +126,7 @@ Todos começam em **Controlado pelo aplicativo**, que não altera nada.
 
 ## Como funciona
 
-O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Nada fica rodando em segundo plano, e o app não pede senha de administrador.
+O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Nada fica rodando em segundo plano, e o app só pede senha para instalar uma atualização do `.deb`.
 
 ## Desenvolvimento
 

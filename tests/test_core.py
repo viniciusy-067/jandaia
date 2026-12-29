@@ -1,10 +1,14 @@
+import hashlib
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -12,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from jandaia import steam as S  # noqa: E402
+from jandaia import updater as U  # noqa: E402
 from jandaia.catalog import APP, SETTINGS, build_launch, clean  # noqa: E402
 from jandaia.gpu import plausible_power  # noqa: E402
 from jandaia.install import install_shim  # noqa: E402
@@ -190,6 +195,92 @@ class Shim(unittest.TestCase):
         self.assertFalse(S.uses(old, path))
         self.assertEqual(S.link(old, path), f'A=1 "{path}" %command%')
         self.assertTrue(S.uses(S.link(old, path), path))
+
+
+class Updater(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.site = self.dir / "releases/download/v9.9.9"
+        self.site.mkdir(parents=True)
+        (self.site / "Jandaia-x86_64.AppImage").write_bytes(b"novo" * 100000)
+        self.sums(hashlib.sha256(b"novo" * 100000).hexdigest())
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/releases/latest":
+                    self.send_response(302)
+                    self.send_header("Location", "/releases/tag/v9.9.9")
+                    self.end_headers()
+                elif self.path == "/releases/tag/v9.9.9":
+                    self.send_response(200)
+                    self.end_headers()
+                else:
+                    super().do_GET()
+
+            def log_message(self, *_):
+                pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=self.tmp.name))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{server.server_port}"
+        self.image = self.dir / "Meu Jandaia.AppImage"
+        self.image.write_bytes(b"antigo")
+        for p in (mock.patch.object(U, "REPO", self.url), mock.patch.object(U, "RAW", self.url),
+                  mock.patch.dict(os.environ, {"XDG_CACHE_HOME": self.tmp.name + "/cache",
+                                               "XDG_CONFIG_HOME": self.tmp.name + "/config",
+                                               "APPIMAGE": str(self.image)})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def sums(self, digest):
+        (self.site / "SHA256SUMS").write_text(f"{digest}  Jandaia-x86_64.AppImage\n")
+
+    def test_versions(self):
+        self.assertTrue(U.is_newer("0.10.0", "0.9.9"))
+        for v in ("0.1.0", "0.0.9", "1.0", "1.0.0-rc1", "", None):
+            self.assertFalse(U.is_newer(v, "0.1.0"), v)
+
+    def test_checks_once_a_day(self):
+        self.assertEqual(U.check(), "9.9.9")
+        with mock.patch.object(U, "latest", side_effect=U.UpdateError("sem internet")):
+            self.assertEqual(U.check(), "9.9.9")
+            with self.assertRaises(U.UpdateError):
+                U.check(force=True)
+
+    def test_offline(self):
+        with mock.patch.object(U, "REPO", "http://127.0.0.1:9"), mock.patch.object(U, "RAW", "http://127.0.0.1:9"):
+            with self.assertRaises(U.UpdateError):
+                U.check()
+            self.assertEqual(U.notes("9.9.9"), "")
+
+    def test_notes_only_newer(self):
+        (self.dir / "v9.9.9").mkdir()
+        (self.dir / "v9.9.9/CHANGELOG.md").write_text(
+            "## [9.9.9] - x\n\n### Novo\n\n- **A** `b`\n\n## [0.0.1] - x\n\n- velho\n")
+        self.assertEqual(U.notes("9.9.9"), "Novo:\n\n• A b")
+
+    def test_appimage_replaced(self):
+        self.assertEqual(U.kind(), "appimage")
+        seen = []
+        self.assertEqual(U.update("9.9.9", "appimage", seen.append), str(self.image))
+        self.assertEqual(self.image.read_bytes(), b"novo" * 100000)
+        self.assertTrue(os.access(self.image, os.X_OK))
+        self.assertEqual(seen[-1], 1)
+
+    def test_tampered_file_is_refused(self):
+        self.sums("0" * 64)
+        with self.assertRaisesRegex(U.UpdateError, "não confere"):
+            U.update("9.9.9", "appimage")
+        self.assertEqual(self.image.read_bytes(), b"antigo")
+        self.assertFalse((self.dir / "cache/jandaia/download").exists())
+
+    def test_can_be_disabled(self):
+        self.assertTrue(U.enabled())
+        U.set_enabled(False)
+        self.assertFalse(U.enabled())
 
 
 class Docs(unittest.TestCase):

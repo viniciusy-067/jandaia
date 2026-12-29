@@ -39,6 +39,8 @@ chmod +x Jandaia-x86_64.AppImage
 ./Jandaia-x86_64.AppImage
 ```
 
+The app tells you about new versions and updates with one click, always asking first. To do that it opens the project page on GitHub at most once a day; you can turn this off in *Ajustes*. Versions 0.1.0 and 0.1.1 must be updated once with the commands above.
+
 Before uninstalling, use *Ajustes > Remover o Jandaia de todos os jogos* to restore your Steam launch options. If you forget, games still start through a small launcher kept in `~/.local/share/jandaia`, so do not delete that folder while games are linked. With version 0.1.0 installed from the `.deb`, this step is mandatory.
 
 ## Status

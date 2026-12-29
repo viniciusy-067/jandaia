@@ -13,12 +13,12 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, gpu, steam  # noqa: E402
+from . import APP_ID, __version__, gpu, steam, updater  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
 from .install import install_shim, shim_path  # noqa: E402
 from .profiles import Profiles  # noqa: E402
 
-REPO = "https://github.com/viniciusy-067/jandaia"
+REPO = updater.REPO
 INHERIT = None
 
 
@@ -172,7 +172,7 @@ class Window(Adw.ApplicationWindow):
         self.games = self.steam.games()
         self.form = self.monitor = self.current = None
         self.timer = 0
-        self.busy = False
+        self.busy = self.updating = False
 
         self.stack = Gtk.Stack(hexpand=True, vexpand=True)
         for key, title in self.PAGES:
@@ -200,11 +200,98 @@ class Window(Adw.ApplicationWindow):
         bar.pack_start(Gtk.Image.new_from_paintable(self.logo(16)))
         bar.pack_start(label("Jandaia"))
         view.add_top_bar(bar)
+        self.new_version = None
+        self.banner = Adw.Banner(button_label="Atualizar")
+        self.banner.connect("button-clicked", lambda *_: self.offer_update())
+        view.add_top_bar(self.banner)
         self.toasts = Adw.ToastOverlay(child=view)
         self.set_content(self.toasts)
         self.connect("close-request", self.on_close)
         self.go("home")
         GLib.idle_add(self.refresh_links)
+        if updater.enabled():
+            self.check_update()
+
+    # ---------- atualização do app ----------
+    def check_update(self, asked=False):
+        """asked: a pessoa clicou em Procurar e espera uma resposta."""
+        def work():
+            version = error = None
+            try:
+                version = updater.check(force=asked)
+            except (updater.UpdateError, OSError) as e:
+                error = str(e)
+            GLib.idle_add(show, version, error)
+
+        def show(version, error):
+            if version and not self.updating:
+                self.new_version = version
+                self.banner.set_title(f"Nova versão disponível: Jandaia {version}")
+                self.banner.set_revealed(True)
+                if asked:
+                    self.offer_update()
+            elif asked:
+                self.toast(f"Não deu certo: {error}" if error else "Você já está com a versão mais nova.")
+        threading.Thread(target=work, daemon=True).start()
+
+    def offer_update(self):
+        version, how = self.new_version, updater.kind()
+        if self.updating:
+            return
+
+        def answer(r):
+            if r != "ok":
+                return
+            if how:
+                self.run_update(version, how)
+            else:
+                Gio.AppInfo.launch_default_for_uri(f"{REPO}/releases/tag/v{version}")
+
+        def show(text):
+            text = text or "Veja as novidades na página do projeto."
+            if how == "deb":
+                text += "\n\nO sistema vai pedir sua senha para instalar."
+            self.ask(f"Atualizar para o Jandaia {version}?", text,
+                     (("no", "Agora não"), ("ok", "Atualizar" if how else "Abrir a página")), answer, "ok")
+
+        def work():
+            GLib.idle_add(show, updater.notes(version))
+        threading.Thread(target=work, daemon=True).start()
+
+    def run_update(self, version, how):
+        self.updating = True
+        self.banner.set_button_label(None)
+
+        def progress(part):
+            GLib.idle_add(self.banner.set_title, f"Baixando o Jandaia {version}: {part:.0%}" if part < 1
+                          else f"Instalando o Jandaia {version}…")
+
+        def work():
+            program = error = None
+            try:
+                program = updater.update(version, how, progress)
+            except (updater.UpdateError, OSError) as e:
+                error = str(e)
+            GLib.idle_add(finish, program, error)
+
+        def finish(program, error):
+            self.updating = False
+            if error:
+                self.banner.set_title(f"Nova versão disponível: Jandaia {version}")
+                self.banner.set_button_label("Atualizar")
+                self.toast(f"O Jandaia continua na versão atual: {error}")
+                return
+            self.banner.set_revealed(False)
+            lost = " Há mudanças não aplicadas, que serão perdidas." if self.drafts else ""
+            self.ask("Jandaia atualizado", f"Reabra o app para usar a versão {version}.{lost}",
+                     (("no", "Depois"), ("ok", "Reabrir agora")),
+                     lambda r: r == "ok" and self.restart(program), "ok")
+        progress(0)
+        threading.Thread(target=work, daemon=True).start()
+
+    def restart(self, program):
+        updater.reopen(program)
+        self.close()
 
     def refresh_links(self):
         """Atualiza o lançador e troca ligações antigas, que quebrariam ao desinstalar."""
@@ -250,6 +337,9 @@ class Window(Adw.ApplicationWindow):
             self.stop_monitor()
 
     def on_close(self, *_):
+        if self.updating:
+            self.toast("Espere a atualização terminar.")
+            return True
         self.stop_monitor()
         return False
 
@@ -498,6 +588,16 @@ class Window(Adw.ApplicationWindow):
         row = Adw.ActionRow(title="Remover o Jandaia de todos os jogos",
                             subtitle="Devolve as opções de inicialização da Steam. Recomendado antes de desinstalar.")
         row.add_suffix(button("Remover", self.unlink_all, "caps"))
+        group.add(row)
+        p.append(group)
+        group = Adw.PreferencesGroup(title="Atualizações")
+        row = Adw.SwitchRow(title="Avisar quando houver versão nova",
+                            subtitle="Consulta a página do projeto no máximo uma vez por dia.",
+                            active=updater.enabled())
+        row.connect("notify::active", lambda r, _p: updater.set_enabled(r.get_active()))
+        group.add(row)
+        row = Adw.ActionRow(title="Procurar agora")
+        row.add_suffix(button("Procurar", lambda: self.check_update(asked=True), "caps"))
         group.add(row)
         p.append(group)
         group = Adw.PreferencesGroup(title="Sobre")

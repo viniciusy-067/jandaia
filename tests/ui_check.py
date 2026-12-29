@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 from pathlib import Path
 
@@ -26,7 +27,8 @@ from test_core import VDF  # noqa: E402
 
 from jandaia import app as A  # noqa: E402
 from jandaia import steam as S  # noqa: E402
-from gi.repository import Gio, GLib  # noqa: E402
+from jandaia import updater as U  # noqa: E402
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 root = Path(tmp.name) / ".local/share/Steam"
 (root / "steamapps").mkdir(parents=True)
@@ -39,16 +41,24 @@ for appid, name in (("10", "Corrida Serrana"), ("20", "Estrada Longa"), ("30", "
     (root / f"steamapps/appmanifest_{appid}.acf").write_text(
         f'"AppState"\n{{\n"appid" "{appid}"\n"name" "{name}"\n"installdir" "x"\n}}')
 
+# Sem internet: a versão nova e a instalação são de mentira.
+U.check = lambda force=False: "9.9.9"
+U.notes = lambda version: "• novidade"
+U.kind = lambda: "appimage"
+U.update = lambda version, how, progress: (progress(0.5), time.sleep(0.3), progress(1), "/bin/true")[-1]
+U.reopen = lambda program: reopened.append(program)
+reopened = []
+
 RealSteam = S.Steam
 RealSteam.running = lambda self: False
 S.Steam = lambda: RealSteam(tmp.name)
 
 
-class Check(A.App):
-    done = False
+asked = []
 
+
+class Check(A.App):
     def do_activate(self):
-        asked = []
         A.Window.ask = lambda _w, title, _text, _r, callback, *_a: (asked.append(title), callback("ok"))
         w = A.Window(self)
         w.present()
@@ -61,6 +71,7 @@ class Check(A.App):
             options = w.steam.launch_options()
             assert asked == ["Atualizar a ligação dos jogos?"], asked
             assert S.uses(options["10"], str(A.shim_path())), options
+            assert w.banner.get_revealed() and "9.9.9" in w.banner.get_title()
             w.unlink_all()
 
         def pick():
@@ -99,11 +110,19 @@ class Check(A.App):
             w.go("system")
             w.system_tabs.set_visible_child_name("performance")
 
-        def finish():
-            self.done = True
-            self.quit()
+        def update():
+            shot = os.environ.get("UI_CHECK_SHOT")
+            if shot:
+                paintable, snapshot = Gtk.WidgetPaintable.new(w), Gtk.Snapshot()
+                paintable.snapshot(snapshot, w.get_width(), w.get_height())
+                w.get_renderer().render_texture(snapshot.to_node(), None).save_to_png(shot)
+            asked.clear()
+            w.offer_update()
 
-        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, finish]
+        def still_open():
+            raise AssertionError(f"o app não fechou para reabrir na versão nova: {asked}")
+
+        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, lambda: w.go("settings"), update, lambda: None, lambda: None, still_open]
 
         def run(i=0):
             steps[i]()
@@ -116,6 +135,7 @@ class Check(A.App):
 check = Check()
 check.set_flags(Gio.ApplicationFlags.NON_UNIQUE)  # não conversa com um Jandaia já aberto
 check.run(None)
-print("INTERFACE OK" if check.done else "a interface fechou antes da hora")
+done = asked == ["Atualizar para o Jandaia 9.9.9?", "Jandaia atualizado"] and reopened == ["/bin/true"]
+print("INTERFACE OK" if done else f"a interface fechou antes da hora: {asked} {reopened}")
 sys.stdout.flush()
-os._exit(0 if check.done else 1)
+os._exit(0 if done else 1)
