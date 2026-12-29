@@ -1,5 +1,9 @@
+import contextlib
 import hashlib
 import http.server
+import importlib.machinery
+import importlib.util
+import io
 import json
 import os
 import shutil
@@ -11,10 +15,12 @@ import unittest
 from functools import partial
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from jandaia import admin  # noqa: E402
 from jandaia import steam as S  # noqa: E402
 from jandaia import updater as U  # noqa: E402
 from jandaia.catalog import APP, SETTINGS, build_launch, clean  # noqa: E402
@@ -281,6 +287,68 @@ class Updater(unittest.TestCase):
         self.assertTrue(U.enabled())
         U.set_enabled(False)
         self.assertFalse(U.enabled())
+
+
+class Helper(unittest.TestCase):
+    """O programa que roda como administrador."""
+
+    path = ROOT / "helper/jandaia-helper"
+
+    def setUp(self):
+        loader = importlib.machinery.SourceFileLoader("helper", str(self.path))
+        spec = importlib.util.spec_from_loader("helper", loader)
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            self.helper = importlib.util.module_from_spec(spec)
+            loader.exec_module(self.helper)
+
+    def test_refuses_anything_outside_the_list(self):
+        with mock.patch.object(os, "geteuid", return_value=0), \
+                mock.patch.object(subprocess, "run", side_effect=AssertionError("executou")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            for argv in ([], ["sh"], ["driver-refresh", "x"], ["driver-refresh;id"], ["--help"], [""]):
+                self.assertEqual(self.helper.main(argv), self.helper.INVALID, argv)
+
+    def test_refuses_common_user(self):
+        if os.geteuid() == 0:
+            self.skipTest("rodando como administrador")
+        r = subprocess.run([self.path, "driver-refresh"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_ignores_planted_modules_and_environment(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("subprocess.py", "syslog.py", "fcntl.py"):
+                Path(d, name).write_text("raise SystemExit(99)")
+            r = subprocess.run([self.path, "nada"], cwd=d, env={"PYTHONPATH": d}, capture_output=True)
+            self.assertEqual(r.returncode, 2)
+
+    def test_every_action_asks_for_the_password(self):
+        tree = ElementTree.parse(next((ROOT / "helper").glob("*.policy")))
+        found = {}
+        for action in tree.iter("action"):
+            notes = {a.get("key").rsplit(".", 1)[1]: a.text for a in action.iter("annotate")}
+            self.assertEqual(notes["path"], admin.HELPER)
+            self.assertEqual(action.get("id"), f"io.github.viniciusy-067.jandaia.{notes['argv1']}")
+            defaults = {e.tag: e.text for e in action.find("defaults")}
+            self.assertEqual((defaults["allow_any"], defaults["allow_inactive"]), ("no", "no"))
+            self.assertIn(defaults["allow_active"], ("auth_admin", "auth_admin_keep"))
+            found[notes["argv1"]] = action
+        self.assertEqual(set(found), set(self.helper.ACTIONS))
+
+    def test_app_only_trusts_system_helper(self):
+        with tempfile.NamedTemporaryFile() as f, mock.patch.object(shutil, "which", return_value="/x"), \
+                mock.patch.dict(os.environ):
+            os.environ.pop("APPIMAGE", None)
+            with mock.patch.object(admin, "HELPER", f.name):
+                self.assertEqual(admin.available(), os.geteuid() == 0)
+            with mock.patch.object(admin, "HELPER", "/usr/bin/env"):
+                self.assertEqual(admin.available(), not os.path.islink("/usr/bin/env"))
+                os.environ["APPIMAGE"] = "/x"
+                self.assertFalse(admin.available())
+
+    def test_denied_password(self):
+        with mock.patch.object(subprocess, "run", return_value=mock.Mock(returncode=126)), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(admin.AdminError, "permissão"):
+            admin.run("driver-refresh")
 
 
 class Docs(unittest.TestCase):

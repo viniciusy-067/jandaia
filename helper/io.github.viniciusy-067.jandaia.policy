@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Jandaia</vendor>
+  <vendor_url>https://github.com/viniciusy-067/jandaia</vendor_url>
+  <icon_name>io.github.viniciusy_067.Jandaia</icon_name>
+
+  <action id="io.github.viniciusy-067.jandaia.driver-refresh">
+    <description>Look for graphics driver updates</description>
+    <description xml:lang="pt_BR">Procurar atualizações do driver de vídeo</description>
+    <message>Jandaia needs your password to look for driver updates. Nothing will be installed.</message>
+    <message xml:lang="pt_BR">O Jandaia precisa da sua senha para procurar atualizações do driver. Nada será instalado.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/jandaia-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">driver-refresh</annotate>
+  </action>
+</policyconfig>

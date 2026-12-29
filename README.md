@@ -126,7 +126,7 @@ Todos começam em **Controlado pelo aplicativo**, que não altera nada.
 
 ## Como funciona
 
-O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Nada fica rodando em segundo plano, e o app só pede senha para instalar uma atualização do `.deb`.
+O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Nada fica rodando em segundo plano, e a senha só é pedida para instalar uma atualização do `.deb` ou procurar atualizações do driver.
 
 ## Desenvolvimento
 

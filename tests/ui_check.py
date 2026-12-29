@@ -49,6 +49,11 @@ U.update = lambda version, how, progress: (progress(0.5), time.sleep(0.3), progr
 U.reopen = lambda program: reopened.append(program)
 reopened = []
 
+# Nenhuma senha é pedida: o pedido só é anotado.
+A.admin.available = lambda: True
+A.admin.run = lambda action: requested.append(action)
+requested = []
+
 RealSteam = S.Steam
 RealSteam.running = lambda self: False
 S.Steam = lambda: RealSteam(tmp.name)
@@ -110,6 +115,14 @@ class Check(A.App):
             w.go("system")
             w.system_tabs.set_visible_child_name("performance")
 
+        def drivers():
+            w.go("drivers")
+            w.refresh_btn.emit("clicked")
+            assert not w.refresh_btn.get_sensitive()
+
+        def drivers_done():
+            assert requested == ["driver-refresh"] and w.refresh_btn.get_sensitive(), requested
+
         def update():
             shot = os.environ.get("UI_CHECK_SHOT")
             if shot:
@@ -122,7 +135,7 @@ class Check(A.App):
         def still_open():
             raise AssertionError(f"o app não fechou para reabrir na versão nova: {asked}")
 
-        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, lambda: w.go("settings"), update, lambda: None, lambda: None, still_open]
+        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, drivers, drivers_done, lambda: w.go("settings"), update, lambda: None, lambda: None, still_open]
 
         def run(i=0):
             steps[i]()

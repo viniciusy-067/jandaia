@@ -13,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, gpu, steam, updater  # noqa: E402
+from . import APP_ID, __version__, admin, gpu, steam, updater  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
 from .install import install_shim, shim_path  # noqa: E402
 from .profiles import Profiles  # noqa: E402
@@ -446,12 +446,19 @@ class Window(Adw.ApplicationWindow):
         p.append(label("No Linux o driver vem dos repositórios do sistema, e é por lá que ele deve ser "
                        "atualizado. O Jandaia só avisa quando há versão nova na última lista baixada pelo sistema.",
                        "dim-label", wrap=True))
+        actions = box(False, 10)
+        self.refresh_btn = None
+        if admin.available():
+            self.refresh_btn = button("Procurar atualizações", self.refresh_drivers, "suggested-action", "caps")
+            actions.append(self.refresh_btn)
         if shutil.which("software-properties-gtk"):
-            b = button("Abrir Drivers adicionais", lambda: subprocess.Popen(
-                ["software-properties-gtk", "--open-tab=4"], start_new_session=True), "suggested-action", "caps")
-            b.set_halign(Gtk.Align.START)
-            p.append(b)
+            actions.append(button("Abrir Drivers adicionais", lambda: subprocess.Popen(
+                ["software-properties-gtk", "--open-tab=4"], start_new_session=True), "caps"))
+        p.append(actions)
+        self.load_drivers()
+        return scrolled(p)
 
+    def load_drivers(self):
         def show(pkg, version):
             self.driver_row.set_subtitle(f"{version or 'não carregado'}" + (f" ({pkg[0]})" if pkg else ""))
             if not pkg:
@@ -465,7 +472,24 @@ class Window(Adw.ApplicationWindow):
         def work():
             GLib.idle_add(show, gpu.driver_package(), gpu.static_info().get("driver"))
         threading.Thread(target=work, daemon=True).start()
-        return scrolled(p)
+
+    def refresh_drivers(self):
+        self.refresh_btn.set_sensitive(False)
+        self.update_row.set_subtitle("Procurando…")
+
+        def work():
+            error = None
+            try:
+                admin.run("driver-refresh")
+            except (admin.AdminError, OSError) as e:
+                error = str(e)
+            GLib.idle_add(finish, error)
+
+        def finish(error):
+            self.refresh_btn.set_sensitive(True)
+            self.load_drivers()
+            self.toast(f"Não deu certo: {error}" if error else "Lista de drivers atualizada.")
+        threading.Thread(target=work, daemon=True).start()
 
     def page_graphics(self):
         outer = box(spacing=0)
