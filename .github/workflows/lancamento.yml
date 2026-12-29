@@ -32,6 +32,7 @@ jobs:
           /usr/bin/python3 -m unittest discover -s tests
           GSK_RENDERER=cairo xvfb-run -a /usr/bin/python3 tests/ui_check.py
           GSK_RENDERER=cairo dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/tray_check.py
+          docker run --rm --init -v "$PWD:/src:ro" ubuntu:24.04 sh /src/tests/driver_check.sh
           docker run --rm -v "$PWD:/src:ro" -w /src debian:13 sh tests/appimage_check.sh dist/Jandaia-x86_64.AppImage
       - name: Publicar
         env:

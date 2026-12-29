@@ -30,6 +30,7 @@ Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `b
 - Mudanças em `helper/` precisam de revisão de segurança: lista fechada de ações, argumentos conferidos e nada da pasta da pessoa.
 - Não use logotipos, ícones ou imagens da NVIDIA.
 - Rode os testes: `python3 -m unittest discover -s tests`
+- Mudou a troca de driver? Rode `tests/driver_check.sh` em um contêiner, como explicado no começo do arquivo. Nunca rode no seu sistema.
 - Mudou a interface? Rode também `python3 tests/ui_check.py`, que usa uma Steam falsa e não toca na sua.
 - Mudou o ícone na barra? Rode `dbus-run-session -- python3 tests/tray_check.py`, que usa uma barra falsa.
 

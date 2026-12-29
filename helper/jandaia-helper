@@ -11,15 +11,28 @@ Regras deste arquivo:
 """
 
 import fcntl
+import json
 import os
+import re
+import select
+import signal
 import subprocess
 import sys
 import syslog
+import time
 
-OK, INVALID, BUSY, FAILED = 0, 2, 3, 4
+# REFUSED: nada foi alterado. BROKEN: a instalação começou e não terminou bem.
+OK, INVALID, BUSY, FAILED, REFUSED, BROKEN = 0, 2, 3, 4, 5, 6
 LOCK = "/run/jandaia-helper.lock"
+HISTORY = "/var/lib/jandaia/driver-history.json"
+LOG = "/var/log/jandaia-driver.log"
+SPACE = 3 * 1024 ** 3
+DRIVER = re.compile(r"nvidia-driver-(\d{3})(-server)?(-open)?", re.A)
+# Só estes pacotes podem sair em uma troca de driver: todos levam o número da versão no nome.
+REMOVABLE = re.compile(r"(?:(?:lib)?nvidia-(?:[a-z0-9]+-)*|xserver-xorg-video-nvidia-"
+                       r"|linux-(?:modules|objects|signatures)-nvidia-)\d{3}(?:[-.][a-z0-9.+-]*)?", re.A)
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "HOME": "/root",
-       "DEBIAN_FRONTEND": "noninteractive"}
+       "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_SUSPEND": "1"}
 
 
 def run(command, timeout):
@@ -40,9 +53,200 @@ def driver_refresh():
     return run(["/usr/bin/apt-get", "update"], timeout=300)
 
 
+# ---------- instalar o driver ----------
+def say(*words):
+    """Fala com o app. Se ele fechou, a instalação segue mesmo assim."""
+    try:
+        print("@" + " ".join(map(str, words)), flush=True)
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+
+
+def refuse(reason, *details):
+    say("motivo", reason, *details)
+    return REFUSED
+
+
+def query(*command):
+    """Saída de uma consulta, ou None se ela falhou."""
+    try:
+        r = subprocess.run(command, env=ENV, cwd="/", stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           errors="replace", timeout=180)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def offered():
+    """Drivers para esta placa que têm o módulo pronto e assinado: {driver: módulo}."""
+    text = query("/usr/bin/ubuntu-drivers", "list") or ""
+    found = re.findall(r"^(nvidia-driver-\S+), \(kernel modules provided by (linux-modules-nvidia-\S+)\)$", text, re.M)
+    return {driver: module for driver, module in found if DRIVER.fullmatch(driver)}
+
+
+def installed():
+    text = query("/usr/bin/dpkg-query", "-W", "-f", "${db:Status-Abbrev}|${binary:Package}|${Version}\n") or ""
+    rows = (line.split("|") for line in text.splitlines())
+    return {name: version for state, name, version in rows if state.strip() == "ii"}
+
+
+def current(packages):
+    return next(((p, v) for p, v in packages.items() if DRIVER.fullmatch(p)), None)
+
+
+def targets(driver, module, packages):
+    """Tudo o que precisa ir junto na mesma instalação."""
+    branch, server, is_open = DRIVER.fullmatch(driver).groups()
+    prefix = f"linux-modules-nvidia-{branch}{server or ''}{is_open or ''}-"
+    # "620-" também é o começo de "620-open-": módulo e driver precisam ser do mesmo tipo.
+    if not module.startswith(prefix) or module[len(prefix):].startswith(("open-", "server-")):
+        return None
+    flavour, names = module[len(prefix):], [driver, module]
+    # O módulo pode pedir um kernel mais novo: o kernel vem completo, com rede, som e cabeçalhos.
+    names += [p for p in (f"linux-{flavour}", f"linux-image-{flavour}", f"linux-headers-{flavour}") if p in packages]
+    # A Steam e muitos jogos precisam das bibliotecas de 32 bits.
+    if any(re.fullmatch(r"libnvidia-gl-\S+:i386", p) for p in packages):
+        names.append(f"libnvidia-gl-{branch}{server or ''}:i386")
+    return names
+
+
+def history():
+    try:
+        with open(HISTORY, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [e for e in data if isinstance(e, dict) and DRIVER.fullmatch(str(e.get("package")))] \
+        if isinstance(data, list) else []
+
+
+def remember(driver):
+    entries = history()
+    entries.append({"package": driver[0], "version": driver[1], "date": time.strftime("%Y-%m-%d %H:%M")})
+    os.makedirs(os.path.dirname(HISTORY), mode=0o755, exist_ok=True)
+    with open(HISTORY + ".novo", "w", encoding="utf-8") as f:
+        json.dump(entries[-20:], f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(HISTORY + ".novo", HISTORY)
+
+
+def apt(stage, *args):
+    """Roda o apt-get informando o andamento. Não tem limite de tempo: interromper seria pior."""
+    r, w = os.pipe()
+    with open(LOG, "a", encoding="utf-8") as log:
+        log.write(f"\n== {time.strftime('%Y-%m-%d %H:%M:%S')} {stage}: {' '.join(args)}\n")
+        log.flush()
+        start = log.tell()
+        p = subprocess.Popen(["/usr/bin/apt-get", "-y", "-o", "DPkg::Lock::Timeout=60",
+                              "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+                              "-o", f"APT::Status-Fd={w}", *args], env=ENV, cwd="/", stdin=subprocess.DEVNULL,
+                             stdout=log, stderr=subprocess.STDOUT, pass_fds=[w], start_new_session=True)
+    os.close(w)
+    say("etapa", stage, 0)
+    shown, rest = 0, b""
+    # Um programa iniciado pelos pacotes pode herdar o canal: o fim é quando o apt termina.
+    while True:
+        ended = p.poll() is not None
+        ready, _, _ = select.select([r], [], [], 0 if ended else 1)
+        chunk = os.read(r, 65536) if ready else b""
+        *lines, rest = (rest + chunk).split(b"\n")
+        for line in lines:
+            m = re.match(rb"(?:pm|dl)status:.*?:(\d+)(?:\.\d+)?:", line)
+            if m and int(m[1]) > shown:
+                shown = min(int(m[1]), 100)
+                say("etapa", stage, shown)
+        if not chunk:
+            if ended:
+                break
+            if ready:  # canal fechado antes do fim
+                p.wait()
+    os.close(r)
+    if p.returncode:
+        with open(LOG, encoding="utf-8", errors="replace") as log:
+            log.seek(start)
+            if "Could not get lock" in log.read():
+                return BUSY
+        return FAILED
+    return OK
+
+
+def keep_awake():
+    """Impede desligar e suspender até o canal devolvido ser fechado, mesmo se este programa morrer."""
+    if not os.path.isdir("/run/systemd/system"):
+        return None
+    try:
+        return subprocess.Popen(["/usr/bin/systemd-inhibit", "--what=shutdown:sleep:handle-lid-switch", "--mode=block",
+                                 "--who=Jandaia", "--why=Instalando o driver de vídeo", "/usr/bin/cat"], env=ENV,
+                                cwd="/", stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return None
+
+
+def free_space():
+    info = os.statvfs("/usr")
+    return info.f_bavail * info.f_frsize
+
+
+def driver_install(driver, repair=False):
+    """Confere, baixa e só então instala. Qualquer dúvida antes disso: recusa sem alterar nada."""
+    if not DRIVER.fullmatch(driver):
+        return INVALID
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(s, lambda *_: None)  # fechar o app não interrompe a instalação
+    say("etapa", "conferindo", 0)
+    if repair:
+        run(["/usr/bin/dpkg", "--configure", "-a"], timeout=None)
+    elif query("/usr/bin/dpkg", "--audit") != "":
+        return refuse("interrompida")
+    module, packages = offered().get(driver), installed()
+    names = module and targets(driver, module, packages)
+    if not names:
+        return refuse("indisponivel")
+    if free_space() < SPACE:
+        return refuse("espaco")
+    args = [*(["--fix-broken"] if repair else []), "install", *names]
+    plan = query("/usr/bin/apt-get", "-s", *args)
+    if plan is None:
+        return refuse("dependencias")
+    others = [p for p in re.findall(r"^Remv (\S+)", plan, re.M) if not REMOVABLE.fullmatch(p.split(":")[0])]
+    if others:
+        return refuse("remocao", *others[:5])
+    if not re.search(r"^(Inst|Remv) ", plan, re.M):
+        return refuse("nada")
+    awake = keep_awake()
+    try:
+        code = apt("baixando", "--download-only", *args)
+        if code:
+            return BUSY if code == BUSY else refuse("download")
+        before = current(packages)
+        if before:
+            remember(before)
+        code = apt("instalando", *args)
+        if code == FAILED:
+            run(["/usr/bin/dpkg", "--configure", "-a"], timeout=None)
+            same = installed() == packages and query("/usr/bin/dpkg", "--audit") == ""
+            return refuse("instalacao") if same else BROKEN
+        return code
+    finally:
+        if awake:
+            awake.stdin.close()
+            awake.wait()
+
+
+def driver_restore():
+    """Volta ao driver diferente do atual usado por último. Também serve no terminal, sem tela gráfica."""
+    now = current(installed())
+    before = next((e["package"] for e in reversed(history()) if not now or e["package"] != now[0]), None)
+    return driver_install(before, repair=True) if before else refuse("historico")
+
+
 # nome: (função, quantidade exata de argumentos)
 ACTIONS = {
     "driver-refresh": (driver_refresh, 0),
+    "driver-install": (driver_install, 1),
+    "driver-restore": (driver_restore, 0),
 }
 
 
@@ -63,7 +267,7 @@ def main(argv):
     code = ACTIONS[argv[0]][0](*argv[1:])
     uid = os.environ.get("PKEXEC_UID", "")
     syslog.openlog("jandaia-helper", 0, syslog.LOG_AUTHPRIV)
-    syslog.syslog(f"ação={argv[0]} uid={uid if uid.isdigit() else '?'} saída={code}")
+    syslog.syslog(f"ação={' '.join(argv)[:80]!r} uid={uid if uid.isdigit() else '?'} saída={code}")
     return code
 
 

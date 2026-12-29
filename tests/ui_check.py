@@ -51,11 +51,13 @@ reopened = []
 
 # Nenhuma senha é pedida: o pedido só é anotado.
 A.admin.available = lambda: True
-A.admin.run = lambda action: requested.append(action)
+A.admin.run = lambda *a, progress=None: (requested.append(" ".join(a)), progress and progress("baixando", 50))
+A.Window.reboot = staticmethod(lambda: requested.append("reiniciar"))
+A.drivers.previous = lambda found: "nvidia-driver-595-open"
 requested = []
 
 A.drivers.available = lambda: [
-    A.drivers.Driver("nvidia-driver-620-open", "620.5-1", "", True),
+    A.drivers.Driver("nvidia-driver-620-open", "620.5-1", "", True, True),
     A.drivers.Driver("nvidia-driver-580-open", "580.2-1", "580.1-1"),
     A.drivers.Driver("nvidia-driver-580-server", "580.2-1")]
 
@@ -140,6 +142,23 @@ class Check(A.App):
             assert rows() == 3, rows()  # título e dois drivers
             w.server_check.set_active(True)
             assert rows() == 4, rows()
+            requested.clear()
+            asked.clear()
+            assert w.restore_driver_btn.get_visible() and "595" in w.restore_driver_btn.get_label()
+            w.offer_driver(w.driver_list[0])
+            assert w.installing and w.on_close(), "a janela não pode fechar no meio da instalação"
+
+        def driver_installed():
+            assert requested == ["driver-install nvidia-driver-620-open", "reiniciar"], requested
+            assert asked == ["Instalar o driver 620 (620.5)?", "Driver instalado"], asked
+            assert not w.installing and not w.install_box.get_visible()
+            A.health.check = lambda: [A.health.Check(A.health.NEXT, "error", "Falta o driver.")]
+            asked.clear()
+            w.restore_driver()
+
+        def driver_risky():
+            assert requested[-1] == "driver-restore" and requested.count("reiniciar") == 1, requested
+            assert asked == ["Voltar ao driver 595?", "Não reinicie ainda"], asked
 
         def update():
             shot = os.environ.get("UI_CHECK_SHOT")
@@ -153,7 +172,7 @@ class Check(A.App):
         def still_open():
             raise AssertionError(f"o app não fechou para reabrir na versão nova: {asked}")
 
-        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, drivers, drivers_done, lambda: w.go("settings"), update, lambda: None, lambda: None, still_open]
+        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, drivers, drivers_done, driver_installed, driver_risky, lambda: w.go("settings"), update, lambda: None, lambda: None, still_open]
 
         def run(i=0):
             steps[i]()

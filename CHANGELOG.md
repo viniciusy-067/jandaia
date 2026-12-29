@@ -4,6 +4,11 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+### Adicionado
+
+- Instalar e atualizar o driver pela página Drivers, com progresso, em sistemas baseados no Ubuntu (pacote `.deb`). Tudo é conferido e baixado antes, e a troca é recusada se fosse remover outros programas.
+- Voltar ao driver anterior com um clique, ou pelo terminal se a tela não abrir.
+
 ## [0.4.0] - 2026-12-29
 
 ### Adicionado

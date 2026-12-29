@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -349,9 +350,52 @@ class Helper(unittest.TestCase):
                 self.assertFalse(admin.available())
 
     def test_denied_password(self):
-        with mock.patch.object(subprocess, "run", return_value=mock.Mock(returncode=126)), \
-                contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(admin.AdminError, "permissão"):
-            admin.run("driver-refresh")
+        with self.assertRaisesRegex(admin.AdminError, "permissão"):
+            self.pretend("exit 126")
+
+    def pretend(self, script, progress=lambda *_: None):
+        """Troca o pkexec por um programa que só fala."""
+        real = subprocess.Popen
+        with mock.patch.object(subprocess, "Popen", lambda _c, **k: real(["/bin/sh", "-c", script], **k)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            return admin.run("driver-install", "x", progress=progress)
+
+    def test_progress_and_reasons(self):
+        seen = []
+        out = self.pretend("echo @etapa baixando 40; echo solto; echo @etapa x y; echo @etapa instalando 100",
+                           lambda *a: seen.append(a))
+        self.assertEqual(seen, [("baixando", 40), ("instalando", 100)])
+        self.assertIn("solto", out)
+        with self.assertRaisesRegex(admin.AdminError, "outros programas: steam") as e:
+            self.pretend("echo @motivo remocao steam; exit 5")
+        self.assertEqual(e.exception.code, 5)
+        with self.assertRaises(admin.AdminError) as e:
+            self.pretend("exit 6")
+        self.assertEqual(e.exception.code, admin.BROKEN)
+
+    def test_every_reason_has_a_text(self):
+        used = set(re.findall(r'refuse\("(\w+)"', self.path.read_text("utf-8")))
+        self.assertEqual(used, set(admin.REASONS))
+
+    def test_only_driver_packages_can_be_removed(self):
+        for name in ("nvidia-driver-580-open", "libnvidia-gl-580", "libnvidia-cfg1-580-server", "nvidia-dkms-580-open",
+                     "linux-modules-nvidia-580-open-7.0.0-56-generic", "nvidia-firmware-580-580.196.07",
+                     "xserver-xorg-video-nvidia-580", "nvidia-kernel-source-580-open", "nvidia-utils-580"):
+            self.assertTrue(self.helper.REMOVABLE.fullmatch(name), name)
+        for name in ("steam", "nvidia-prime", "nvidia-settings", "nvidia-container-toolkit", "nvidia-cuda-toolkit",
+                     "linux-image-7.0.0-56-generic", "linux-modules-7.0.0-56-generic", "libnvidia-egl-wayland1",
+                     "xserver-xorg", "zorin-desktop-580", "linux-modules-nvidia-580\nsteam"):
+            self.assertFalse(self.helper.REMOVABLE.fullmatch(name), name)
+
+    def test_driver_targets(self):
+        packages = {"linux-image-generic-hwe-24.04": "1", "linux-headers-generic-hwe-24.04": "1",
+                    "libnvidia-gl-580:i386": "1", "nvidia-driver-580-open": "1"}
+        module = "linux-modules-nvidia-620-open-generic-hwe-24.04"
+        self.assertEqual(self.helper.targets("nvidia-driver-620-open", module, packages),
+                         ["nvidia-driver-620-open", module, "linux-image-generic-hwe-24.04",
+                          "linux-headers-generic-hwe-24.04", "libnvidia-gl-620:i386"])
+        self.assertEqual(self.helper.targets("nvidia-driver-620-open", module, {}), ["nvidia-driver-620-open", module])
+        self.assertIsNone(self.helper.targets("nvidia-driver-620", module, {}))
 
 
 class Drivers(unittest.TestCase):
@@ -382,6 +426,8 @@ nvidia-driver-620-open:
 
     def available(self, devices=DEVICES, installed=("nvidia-driver-580-open",)):
         def run(program, *_a, **_k):
+            if _a[0] == "list":
+                return "nvidia-driver-620-open, (kernel modules provided by linux-modules-nvidia-620-open-generic)\n"
             return {"ubuntu-drivers": devices, "apt-cache": self.POLICY}[program]
         with mock.patch.object(D, "_run", run), mock.patch.object(D, "installed_packages", lambda: list(installed)), \
                 mock.patch.object(shutil, "which", return_value="/x"):
@@ -405,6 +451,17 @@ nvidia-driver-620-open:
         self.assertEqual([d.package for d in self.available(devices="")], ["nvidia-driver-580-open"])
         with mock.patch.object(shutil, "which", return_value=None):
             self.assertEqual(D.available(), [])
+
+    def test_ready_and_previous(self):
+        found = self.available()
+        self.assertEqual([d.package for d in found if d.ready], ["nvidia-driver-620-open"])
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(D, "HISTORY", Path(d, "h.json")):
+            self.assertEqual(D.previous(found), "")
+            for text, expected in (("[1]", ""), ("{}", ""), ('[{"package": "bash"}]', ""),
+                                   ('[{"package": "nvidia-driver-595-open"}, {"package": "nvidia-driver-580-open"}]',
+                                    "nvidia-driver-595-open")):
+                D.HISTORY.write_text(text)
+                self.assertEqual(D.previous(found), expected)
 
     def test_debian_name(self):
         d = D.Driver("nvidia-driver", "550.1-1", "550.1-1")
