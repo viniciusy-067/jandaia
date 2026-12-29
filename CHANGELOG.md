@@ -4,6 +4,8 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-12-29
+
 ### Adicionado
 
 - Aviso de versão nova dentro do app, com as novidades e atualização em um clique. Dá para desligar em Ajustes.
