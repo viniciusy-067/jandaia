@@ -16,8 +16,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import __version__
-from .profiles import atomic_write, config_path
+from . import __version__, options
+from .profiles import atomic_write
 
 REPO = "https://github.com/viniciusy-067/jandaia"
 RAW = "https://raw.githubusercontent.com/viniciusy-067/jandaia"
@@ -45,24 +45,12 @@ def cache_dir():
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "jandaia"
 
 
-def _load(path):
-    try:
-        data = json.loads(path.read_text("utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def _options_path():
-    return config_path().with_name("app.json")
-
-
 def enabled():
-    return _load(_options_path()).get("check_updates", True) is not False
+    return options.get("check_updates", True) is not False
 
 
 def set_enabled(value):
-    atomic_write(_options_path(), json.dumps({**_load(_options_path()), "check_updates": bool(value)}).encode())
+    options.put("check_updates", bool(value))
 
 
 def _open(url, timeout=10):
@@ -86,7 +74,7 @@ def latest():
 def check(force=False):
     """Versão nova ou None. Consulta a internet no máximo uma vez por dia."""
     state = cache_dir() / "update.json"
-    saved = _load(state)
+    saved = options.load(state)
     checked = saved.get("checked")
     recent = isinstance(checked, (int, float)) and 0 <= time.time() - checked < DAY
     if recent and not force:

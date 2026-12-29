@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from jandaia import admin  # noqa: E402
 from jandaia import drivers as D  # noqa: E402
+from jandaia import options as O  # noqa: E402
 from jandaia import steam as S  # noqa: E402
 from jandaia import updater as U  # noqa: E402
 from jandaia.catalog import APP, SETTINGS, build_launch, clean  # noqa: E402
@@ -429,6 +430,58 @@ class Storage(unittest.TestCase):
             q = Profiles(p.path)
             self.assertEqual((q.effective("7"), q.effective("8"), q.games),
                              ({"vsync": "app"}, {"vsync": "on"}, {"7": {"vsync": "app"}}))
+
+
+class OptionsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp.name})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_options_keep_each_other(self):
+        O.put("background", True)
+        U.set_enabled(False)
+        self.assertTrue(O.get("background"))
+        self.assertFalse(U.enabled())
+
+    def test_autostart_entry_survives_strange_paths(self):
+        from gi.repository import GLib
+        for target in ("/usr/bin/jandaia", '/home/a b/50% "$x"`\\/Jandaia.AppImage'):
+            f = GLib.KeyFile()
+            f.load_from_data(O.entry(target), len(O.entry(target).encode()), GLib.KeyFileFlags.NONE)
+            _, argv = GLib.shell_parse_argv(f.get_string("Desktop Entry", "Exec"))
+            self.assertEqual([a.replace("%%", "%") for a in argv], [target, "--background"])
+            self.assertEqual(f.get_string("Desktop Entry", "TryExec"), target)
+
+    def test_autostart_on_off_and_moved(self):
+        self.assertFalse(O.autostart())
+        O.refresh_autostart()
+        self.assertFalse(O.autostart_path().exists())
+        with mock.patch.dict(os.environ, {"APPIMAGE": "/a/J.AppImage"}):
+            O.set_autostart(True)
+            self.assertTrue(O.autostart())
+        with mock.patch.dict(os.environ, {"APPIMAGE": "/b/J.AppImage"}):
+            O.refresh_autostart()
+        self.assertIn("/b/J.AppImage", O.autostart_path().read_text())
+        # desligado pelas ferramentas do sistema: continua desligado
+        O.autostart_path().write_text(O.entry("/x") + "Hidden=true\n")
+        O.refresh_autostart()
+        self.assertFalse(O.autostart())
+        self.assertIn("/x", O.autostart_path().read_text())
+        O.set_autostart(False)
+        self.assertFalse(O.autostart_path().exists())
+
+    def test_driver_news(self):
+        old = D.Driver("nvidia-driver-580-open", "580.1", "580.1")
+        self.assertEqual(D.news([]), "")
+        self.assertEqual(D.news([D.Driver("nvidia-driver-620-open", "620.5", "", True)]), "")
+        self.assertEqual(D.news([old]), "")
+        self.assertEqual(D.news([D.Driver("nvidia-driver-580-open", "580.2", "580.1")]),
+                         "nvidia-driver-580-open 580.2")
+        self.assertEqual(D.news([D.Driver("nvidia-driver-620-open", "620.5", "", True), old]),
+                         "nvidia-driver-620-open 620.5")
 
 
 if __name__ == "__main__":

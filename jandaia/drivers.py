@@ -109,3 +109,13 @@ def summary(drivers):
     if best and best.branch > current.branch:
         text += f" O sistema recomenda o driver {best.branch} para a sua placa."
     return text
+
+
+def news(drivers):
+    """Identifica a novidade para esta placa, ou vazio se não há o que fazer."""
+    current = next((d for d in drivers if d.installed), None)
+    if not current:
+        return ""
+    best = next((d for d in drivers if d.recommended and d.branch > current.branch), None)
+    target = best or (current if current.update else None)
+    return f"{target.package} {target.version}" if target else ""
