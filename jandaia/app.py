@@ -13,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, admin, gpu, steam, updater  # noqa: E402
+from . import APP_ID, __version__, admin, drivers, gpu, steam, updater  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
 from .install import install_shim, shim_path  # noqa: E402
 from .profiles import Profiles  # noqa: E402
@@ -438,14 +438,11 @@ class Window(Adw.ApplicationWindow):
     def page_drivers(self):
         p = box(spacing=18, margin=20)
         group = Adw.PreferencesGroup()
-        self.driver_row = Adw.ActionRow(title="Driver instalado", subtitle="Verificando…")
-        self.update_row = Adw.ActionRow(title="Atualização", subtitle="Verificando…")
+        self.driver_row = Adw.ActionRow(title="Driver em uso", subtitle="Verificando…")
+        self.update_row = Adw.ActionRow(title="Situação", subtitle="Verificando…")
         group.add(self.driver_row)
         group.add(self.update_row)
         p.append(group)
-        p.append(label("No Linux o driver vem dos repositórios do sistema, e é por lá que ele deve ser "
-                       "atualizado. O Jandaia só avisa quando há versão nova na última lista baixada pelo sistema.",
-                       "dim-label", wrap=True))
         actions = box(False, 10)
         self.refresh_btn = None
         if admin.available():
@@ -455,23 +452,59 @@ class Window(Adw.ApplicationWindow):
             actions.append(button("Abrir Drivers adicionais", lambda: subprocess.Popen(
                 ["software-properties-gtk", "--open-tab=4"], start_new_session=True), "caps"))
         p.append(actions)
+
+        self.versions = box(spacing=0, visible=False)
+        self.versions.add_css_class("table")
+        self.server_check = Gtk.CheckButton(label="Mostrar versões para servidores", visible=False)
+        self.server_check.connect("toggled", lambda *_: self.show_versions())
+        self.versions_help = label(
+            "Módulo aberto e proprietário são o mesmo driver, com partes diferentes no kernel. A NVIDIA indica o "
+            "aberto para as placas GTX 16 e RTX; as mais antigas só funcionam com o proprietário. Na dúvida, "
+            "fique com o recomendado. Por enquanto, a troca de versão é feita em Drivers adicionais.",
+            "dim-label", wrap=True, visible=False)
+        for w in (self.versions, self.server_check, self.versions_help):
+            p.append(w)
+        self.driver_list = []
         self.load_drivers()
         return scrolled(p)
 
     def load_drivers(self):
-        def show(pkg, version):
-            self.driver_row.set_subtitle(f"{version or 'não carregado'}" + (f" ({pkg[0]})" if pkg else ""))
-            if not pkg:
-                text = "Use o gerenciador de pacotes da sua distribuição."
-            elif pkg[1] == pkg[2]:
-                text = "Você já está com a versão mais nova deste pacote."
-            else:
-                text = f"Versão {pkg[2]} disponível."
-            self.update_row.set_subtitle(text)
+        def show(found, version):
+            self.driver_list = found
+            current = next((d for d in found if d.installed), None)
+            self.driver_row.set_subtitle((version or "não carregado") + (f" ({current.package})" if current else ""))
+            self.update_row.set_subtitle(drivers.summary(found))
+            self.show_versions()
 
         def work():
-            GLib.idle_add(show, gpu.driver_package(), gpu.static_info().get("driver"))
+            GLib.idle_add(show, drivers.available(), gpu.static_info().get("driver"))
         threading.Thread(target=work, daemon=True).start()
+
+    def show_versions(self):
+        self.clear(self.versions)
+        head = box(False, 0)
+        head.add_css_class("table-head")
+        head.append(label("Versões para a sua placa", hexpand=True))
+        self.versions.append(head)
+        everything = self.server_check.get_active()
+        for d in self.driver_list:
+            if d.server and not everything and not d.installed:
+                continue
+            line = box(False, 12)
+            line.add_css_class("table-row")
+            line.append(label(d.title, width_request=220))
+            line.append(label(drivers.short(d.version or d.installed), width_request=130))
+            line.append(label("Módulo aberto" if d.open else "Módulo proprietário", "dim-label", hexpand=True))
+            if d.update:
+                line.append(label("Atualização disponível", "badge", "badge-on"))
+            if d.installed:
+                line.append(label("Instalado", "badge"))
+            if d.recommended:
+                line.append(label("Recomendado", "badge", "badge-on"))
+            self.versions.append(line)
+        self.versions.set_visible(bool(self.driver_list))
+        self.versions_help.set_visible(bool(self.driver_list))
+        self.server_check.set_visible(any(d.server for d in self.driver_list))
 
     def refresh_drivers(self):
         self.refresh_btn.set_sensitive(False)

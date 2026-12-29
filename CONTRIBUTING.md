@@ -14,6 +14,7 @@ Informe a placa, a versão do driver, a distribuição, X11 ou Wayland, o jogo, 
 | `jandaia/runner.py` | `jandaia-run`, que abre o jogo com o perfil |
 | `jandaia/steam.py` | Biblioteca e opções de inicialização da Steam |
 | `jandaia/gpu.py` | Leituras da placa (NVML) |
+| `jandaia/drivers.py` | Versões do driver oferecidas pela distribuição |
 | `jandaia/app.py` | Interface |
 | `helper/` | Programa que roda como administrador e as permissões dele |
 

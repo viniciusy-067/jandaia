@@ -54,6 +54,11 @@ A.admin.available = lambda: True
 A.admin.run = lambda action: requested.append(action)
 requested = []
 
+A.drivers.available = lambda: [
+    A.drivers.Driver("nvidia-driver-620-open", "620.5-1", "", True),
+    A.drivers.Driver("nvidia-driver-580-open", "580.2-1", "580.1-1"),
+    A.drivers.Driver("nvidia-driver-580-server", "580.2-1")]
+
 RealSteam = S.Steam
 RealSteam.running = lambda self: False
 S.Steam = lambda: RealSteam(tmp.name)
@@ -122,6 +127,13 @@ class Check(A.App):
 
         def drivers_done():
             assert requested == ["driver-refresh"] and w.refresh_btn.get_sensitive(), requested
+            assert "recomenda o driver 620" in w.update_row.get_subtitle(), w.update_row.get_subtitle()
+
+            def rows():
+                return len(list(w.versions.observe_children()))
+            assert rows() == 3, rows()  # título e dois drivers
+            w.server_check.set_active(True)
+            assert rows() == 4, rows()
 
         def update():
             shot = os.environ.get("UI_CHECK_SHOT")
