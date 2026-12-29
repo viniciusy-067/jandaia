@@ -177,7 +177,8 @@ def parse_zypper(text):
 
 
 def _suse():
-    kmp = r"^(nvidia-(?:open-)?driver-G\d\d(?:-signed)?)(?:-cuda)?-kmp-\w+\|"
+    # As séries até a G05 usam o nome nvidia-gfxG05.
+    kmp = r"^(nvidia-(?:(?:open-)?driver-G\d\d(?:-signed)?|gfxG\d\d))(?:-cuda)?-kmp-\w+\|"
 
     def pairs(text):
         return parse_pairs(re.sub(kmp, r"\1|", "\n".join(l for l in text.splitlines() if re.match(kmp, l)), flags=re.M))
@@ -194,11 +195,13 @@ class Guide:
 
 
 OLD_CARDS = "O pacote certo depende da placa: as GTX 900 e 10 e as mais antigas precisam de uma série anterior."
+DEBIAN_OLD = ("O driver do repositório do Debian está sem manutenção, tem falhas de segurança conhecidas e não aceita as "
+              "RTX 50.")
 GUIDES = {
     "ubuntu": ("Use o programa Drivers adicionais do sistema, ou o pacote .deb do Jandaia, que instala por esta página.",
                "https://documentation.ubuntu.com/server/how-to/graphics/install-nvidia-drivers/",
                "sudo apt update && sudo apt upgrade"),
-    "debian": ("O driver fica nas áreas contrib e non-free do repositório, que precisam ser ativadas antes.",
+    "debian": (f"{DEBIAN_OLD} Veja no guia o driver indicado para a sua placa.",
                "https://wiki.debian.org/NvidiaGraphicsDrivers", "sudo apt update && sudo apt upgrade"),
     "fedora": (f"O driver vem do repositório RPM Fusion. {OLD_CARDS}",
                "https://rpmfusion.org/Howto/NVIDIA", "sudo dnf upgrade --refresh"),
@@ -214,15 +217,22 @@ GUIDES = {
 def guide(found, root="/"):
     name = family(root)
     text, url, command = GUIDES[name]
-    if not any(d.installed for d in found):
+    current = next((d for d in found if d.installed), None)
+    if not current:
         return Guide(text, url)
     if Path(root, "run/ostree-booted").exists():
         command = "rpm-ostree upgrade" if name == "fedora" else ""
-    elif name == "suse" and "tumbleweed" in Path(root, "etc/os-release").read_text("utf-8", "replace").lower():
-        command = "sudo zypper dup"
+    elif name == "suse":
+        system = Path(root, "etc/os-release").read_text("utf-8", "replace").lower()
+        if re.search("micro|aeon|kalpa", system):  # também citam o Tumbleweed
+            command = ""  # o sistema é somente leitura e se atualiza sozinho
+        elif re.search("tumbleweed|slowroll", system):
+            command = "sudo zypper dup"
+    # A série 580 é a mais antiga que a NVIDIA ainda mantém.
+    warning = f"{DEBIAN_OLD} O guia mostra as alternativas. " if name == "debian" and current.branch < 580 else ""
     if not command:
         return Guide("O driver é atualizado junto com o sistema.", url)
-    return Guide("O driver é atualizado junto com o sistema. Rode no terminal e reinicie depois:", url, command)
+    return Guide(f"{warning}O driver é atualizado junto com o sistema. Rode no terminal e reinicie depois:", url, command)
 
 
 def available():

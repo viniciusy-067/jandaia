@@ -492,12 +492,21 @@ nvidia-driver-620-open:
             for text, command in (("ID=arch", "sudo pacman -Syu"), ("ID=nixos", ""),
                                   ('ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"', "sudo zypper dup"),
                                   ('ID="opensuse-leap"\nID_LIKE="suse opensuse"', "sudo zypper update"),
+                                  ('ID="opensuse-slowroll"\nID_LIKE="opensuse suse"', "sudo zypper dup"),
+                                  ('ID="opensuse-microos"\nID_LIKE="suse opensuse opensuse-tumbleweed"', ""),
+                                  ('ID="aeon"\nID_LIKE="suse opensuse"', ""),
                                   ("ID=fedora", "sudo dnf upgrade --refresh")):
                 root = self.distro(d, text)
                 self.assertEqual(D.guide(found, root).command, command)
                 # Sem o driver, o pacote depende da placa: só o guia oficial.
                 self.assertEqual(D.guide([], root).command, "")
                 self.assertTrue(D.guide([], root).url.startswith("https://"))
+            root = self.distro(d, "ID=debian")
+            old, new = ([D.Driver("nvidia-driver", v, v)] for v in ("550.163.01-2", "620.5-1"))
+            self.assertIn("sem manutenção", D.guide(old, root).text)
+            self.assertNotIn("sem manutenção", D.guide(new, root).text)  # veio do repositório da NVIDIA
+            self.assertEqual(D.guide(old, root).command, "sudo apt update && sudo apt upgrade")
+            root = self.distro(d, "ID=fedora")
             (root / "run").mkdir()
             (root / "run/ostree-booted").touch()
             self.assertEqual(D.guide(found, root).command, "rpm-ostree upgrade")
@@ -540,6 +549,8 @@ nvidia-driver-620-open:
         self.assertEqual(self.other("suse", {"zypper": listed}), [(new, "620.5", "", False), (old, "580.9", "", False)])
         self.assertEqual(self.other("suse", {"zypper": listed, "rpm": "nvidia-open-driver-G06-signed-kmp-default|"
                                              "580.8_k7.3.9_1\nnvidia-settings|580.9\n"}), [(old, "580.9", "580.8", True)])
+        self.assertEqual(self.other("suse", {"rpm": "nvidia-gfxG05-kmp-default|470.256.02_k6.12_1\n"}),
+                         [("nvidia-gfxG05", "470.256.02", "470.256.02", False)])
         self.assertEqual(D.Driver(new, "620.5").kind, "Módulo aberto")
 
 
