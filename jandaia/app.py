@@ -176,7 +176,7 @@ class Window(Adw.ApplicationWindow):
         self.games = self.steam.games()
         self.form = self.monitor = self.current = None
         self.timer = 0
-        self.busy = self.updating = False
+        self.busy = self.updating = self.installing = False
 
         self.stack = Gtk.Stack(hexpand=True, vexpand=True)
         for key, title in self.PAGES:
@@ -244,7 +244,7 @@ class Window(Adw.ApplicationWindow):
 
     def offer_update(self):
         version, how = self.app.new_version, updater.kind()
-        if self.updating:
+        if self.updating or self.installing:
             return
 
         def answer(r):
@@ -349,8 +349,8 @@ class Window(Adw.ApplicationWindow):
             self.stop_monitor()
 
     def on_close(self, *_):
-        if self.updating:
-            self.toast("Espere a atualização terminar.")
+        if self.updating or self.installing:
+            self.toast("Espere a instalação terminar.")
             return True
         self.stop_monitor()
         keep = options.get("background")
@@ -498,7 +498,16 @@ class Window(Adw.ApplicationWindow):
         if shutil.which("software-properties-gtk"):
             actions.append(button("Abrir Drivers adicionais", lambda: subprocess.Popen(
                 ["software-properties-gtk", "--open-tab=4"], start_new_session=True), "caps"))
+        self.restore_driver_btn = button("Voltar ao anterior", self.restore_driver, "caps")
+        self.restore_driver_btn.set_visible(False)
+        actions.append(self.restore_driver_btn)
         p.append(actions)
+        self.install_box = box(spacing=8, visible=False)
+        self.install_label = label("", wrap=True)
+        self.install_bar = Gtk.ProgressBar()
+        self.install_box.append(self.install_label)
+        self.install_box.append(self.install_bar)
+        p.append(self.install_box)
 
         group = Adw.PreferencesGroup()
         self.health_row = Adw.ExpanderRow(title="Saúde do driver", subtitle="Verificando…")
@@ -513,7 +522,7 @@ class Window(Adw.ApplicationWindow):
         self.versions_help = label(
             "Módulo aberto e proprietário são o mesmo driver, com partes diferentes no kernel. A NVIDIA indica o "
             "aberto para as placas GTX 16 e RTX; as mais antigas só funcionam com o proprietário. Na dúvida, "
-            "fique com o recomendado. Por enquanto, a troca de versão é feita em Drivers adicionais.",
+            "fique com o recomendado. Se o driver atual funciona bem com seus jogos, não é obrigatório trocar.",
             "dim-label", wrap=True, visible=False)
         for w in (self.versions, self.server_check, self.versions_help):
             p.append(w)
@@ -568,6 +577,10 @@ class Window(Adw.ApplicationWindow):
         head.append(label("Versões para a sua placa", hexpand=True))
         self.versions.append(head)
         everything = self.server_check.get_active()
+        before = drivers.previous(self.driver_list) if admin.available() else ""
+        self.restore_driver_btn.set_visible(bool(before))
+        self.restore_driver_btn.set_label(f"Voltar ao driver {drivers.Driver(before).branch}")
+        self.restore_driver_btn.set_sensitive(not self.installing)
         for d in self.driver_list:
             if d.server and not everything and not d.installed:
                 continue
@@ -582,10 +595,99 @@ class Window(Adw.ApplicationWindow):
                 line.append(label("Instalado", "badge"))
             if d.recommended:
                 line.append(label("Recomendado", "badge", "badge-on"))
+            if admin.available() and d.ready and (d.update or not d.installed):
+                b = button("Atualizar" if d.installed else "Instalar", lambda d=d: self.offer_driver(d), "caps")
+                b.set_sensitive(not self.installing)
+                line.append(b)
             self.versions.append(line)
         self.versions.set_visible(bool(self.driver_list))
         self.versions_help.set_visible(bool(self.driver_list))
         self.server_check.set_visible(any(d.server for d in self.driver_list))
+
+    def offer_driver(self, driver):
+        old = next((d for d in self.driver_list if d.installed), None)
+        if old == driver:
+            title = f"Atualizar o driver para {drivers.short(driver.version)}?"
+            back = "Esta atualização não pode ser desfeita pelo app, porque a versão atual pode sair do repositório."
+        else:
+            title = f"Instalar o {driver.title[0].lower()}{driver.title[1:]} ({drivers.short(driver.version)})?"
+            back = (f"Se algo der errado, use Voltar ao driver {old.branch}, nesta página." if old and old.branch
+                    else "")
+        self.confirm_driver(title, back, ("driver-install", driver.package))
+
+    def restore_driver(self):
+        before = drivers.Driver(drivers.previous(self.driver_list))
+        self.confirm_driver(f"Voltar ao driver {before.branch}?",
+                            "Será instalada a versão mais nova dessa série que o sistema oferece.",
+                            ("driver-restore",))
+
+    def confirm_driver(self, title, back, request):
+        if self.installing or self.updating:
+            return
+        text = ("Feche os jogos e salve seus trabalhos. A tela pode piscar. No notebook, ligue o carregador.\n\n"
+                "O download pode passar de 500 MB. Depois, será preciso reiniciar. Se houver uma versão mais nova "
+                "do kernel, ela pode ser instalada junto.")
+        self.ask(title, text + (f"\n\n{back}" if back else ""), (("no", "Agora não"), ("ok", "Continuar")),
+                 lambda r: r == "ok" and self.run_driver(request), "ok")
+
+    def run_driver(self, request):
+        stages = {"conferindo": "Conferindo o sistema…", "baixando": "Baixando o driver…",
+                  "instalando": "Instalando o driver. Não desligue o computador…"}
+        self.installing = True
+        self.install_label.set_text("Esperando a sua senha…")
+        self.install_bar.set_fraction(0)
+        self.install_box.set_visible(True)
+        if self.refresh_btn:
+            self.refresh_btn.set_sensitive(False)
+        self.show_versions()
+
+        def show(stage, percent):
+            self.install_label.set_text(stages.get(stage, "Trabalhando…"))
+            self.install_bar.set_fraction(percent / 100)
+
+        def work():
+            error, code = None, 0
+            try:
+                # Voltar ao anterior também conserta uma instalação interrompida.
+                blocks = [c.text for c in health.check() if c.blocks] if request[0] == "driver-install" else []
+                if blocks:
+                    raise admin.AdminError(blocks[0])
+                admin.run(*request, progress=lambda *a: GLib.idle_add(show, *a))
+            except (admin.AdminError, OSError) as e:
+                error, code = str(e), getattr(e, "code", 0)
+            try:
+                after = health.check()
+            except OSError:
+                after = []
+            GLib.idle_add(finish, error, code, after)
+
+        def finish(error, code, after):
+            self.installing = False
+            self.install_box.set_visible(False)
+            if self.refresh_btn:
+                self.refresh_btn.set_sensitive(True)
+            self.load_drivers()
+            self.load_health()
+            risk = next((c.text for c in after if c.title == health.NEXT and c.status == health.ERROR), None)
+            if code == admin.BROKEN or (risk and not error):
+                self.ask("Não reinicie ainda", "A troca do driver não terminou bem. "
+                         + (risk or "Veja a Saúde do driver nesta página.")
+                         + "\n\nUse Voltar ao driver anterior, nesta página, ou tente instalar de novo.",
+                         (("ok", "Entendi"),), lambda _r: None)
+            elif error:
+                self.ask("O driver não foi trocado", f"{error[0].upper()}{error[1:]}.".replace("..", "."),
+                         (("ok", "Entendi"),), lambda _r: None)
+            else:
+                self.ask("Driver instalado", "Reinicie o computador para usar o driver novo. Até lá, jogos podem não "
+                         "abrir. Salve seus trabalhos antes.", (("no", "Depois"), ("ok", "Reiniciar agora")),
+                         lambda r: r == "ok" and self.reboot(), "ok")
+        threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def reboot():
+        gnome = "GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or "") and shutil.which("gnome-session-quit")
+        # O GNOME avisa dos programas com trabalho não salvo.
+        subprocess.Popen([gnome, "--reboot"] if gnome else ["systemctl", "reboot"], start_new_session=True)
 
     def refresh_drivers(self):
         self.refresh_btn.set_sensitive(False)
@@ -1001,8 +1103,8 @@ class App(Adw.Application):
         window.system_tabs.set_visible_child_name("performance")
 
     def leave(self):
-        if self.window and self.window.updating:
-            self.show().toast("Espere a atualização terminar.")
+        if self.window and (self.window.updating or self.window.installing):
+            self.show().toast("Espere a instalação terminar.")
         else:
             self.quit()
 

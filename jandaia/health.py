@@ -11,6 +11,7 @@ from pathlib import Path
 from .drivers import _run
 
 OK, WARNING, ERROR = "ok", "warning", "error"
+NEXT = "Próxima vez que ligar"
 SECURE_BOOT = "sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
 GB = 1024 ** 3
 
@@ -20,6 +21,7 @@ class Check:
     title: str
     status: str
     text: str
+    blocks: bool = False  # impede instalar um driver
 
 
 @dataclass(frozen=True)
@@ -105,7 +107,7 @@ def _driver(card, loaded, modules, installed):
 
 
 def _next(card, loaded, current, following, now, after):
-    title = "Próxima vez que ligar"
+    title = NEXT
     if not card or not following:
         return None
     if after.version:
@@ -142,9 +144,9 @@ def _origin(root, packaged):
         return Check(title, OK, "Não há sinal de driver instalado pelo arquivo .run.")
     if packaged:
         return Check(title, ERROR, "Há dois drivers misturados: o do sistema e o do arquivo .run da NVIDIA. Rode "
-                                   "sudo nvidia-uninstall e depois instale o driver recomendado.")
+                                   "sudo nvidia-uninstall e depois instale o driver recomendado.", blocks=True)
     return Check(title, WARNING, "O driver veio do arquivo .run da NVIDIA, e uma atualização do sistema pode "
-                                 "quebrá-lo. Para trocar pelo do sistema, rode antes sudo nvidia-uninstall.")
+                                 "quebrá-lo. Para trocar pelo do sistema, rode antes sudo nvidia-uninstall.", blocks=True)
 
 
 def _packages(audit):
@@ -153,7 +155,7 @@ def _packages(audit):
         return None
     if audit.strip():
         return Check(title, ERROR, "Uma instalação foi interrompida. Rode sudo dpkg --configure -a e depois "
-                                   "sudo apt --fix-broken install.")
+                                   "sudo apt --fix-broken install.", blocks=True)
     return Check(title, OK, "Nenhuma instalação ficou pela metade.")
 
 
@@ -162,10 +164,10 @@ def _space(free_root, free_boot):
     title = "Espaço em disco"
     if free_root < 3 * GB:
         return Check(title, WARNING, f"Restam {free_root / GB:.1f} GB no disco do sistema. Libere pelo menos 3 GB "
-                                     "antes de instalar um driver.")
+                                     "antes de instalar um driver.", blocks=True)
     if free_boot is not None and free_boot < GB / 4:
         return Check(title, WARNING, f"Restam {free_boot / 1024 ** 2:.0f} MB em /boot. Remova kernels antigos com "
-                                     "sudo apt autoremove antes de instalar um driver.")
+                                     "sudo apt autoremove antes de instalar um driver.", blocks=True)
     return Check(title, OK, f"{free_root / GB:.0f} GB livres.")
 
 

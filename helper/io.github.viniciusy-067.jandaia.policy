@@ -19,4 +19,32 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/jandaia-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">driver-refresh</annotate>
   </action>
+
+  <action id="io.github.viniciusy-067.jandaia.driver-install">
+    <description>Install a graphics driver</description>
+    <description xml:lang="pt_BR">Instalar um driver de vídeo</description>
+    <message>Jandaia needs your password to replace the graphics driver.</message>
+    <message xml:lang="pt_BR">O Jandaia precisa da sua senha para trocar o driver de vídeo.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/jandaia-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">driver-install</annotate>
+  </action>
+
+  <action id="io.github.viniciusy-067.jandaia.driver-restore">
+    <description>Go back to the previous graphics driver</description>
+    <description xml:lang="pt_BR">Voltar ao driver de vídeo anterior</description>
+    <message>Jandaia needs your password to go back to the previous graphics driver.</message>
+    <message xml:lang="pt_BR">O Jandaia precisa da sua senha para voltar ao driver de vídeo anterior.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/jandaia-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">driver-restore</annotate>
+  </action>
 </policyconfig>

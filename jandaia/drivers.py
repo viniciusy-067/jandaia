@@ -1,10 +1,14 @@
 """Versões do driver NVIDIA oferecidas pela distribuição. Só consulta."""
 
+import json
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 
+HISTORY = Path("/var/lib/jandaia/driver-history.json")  # escrito pelo jandaia-helper
 NAME = re.compile(r"nvidia-driver(?:-(\d+)(-server)?(-open)?)?")
 
 
@@ -14,6 +18,7 @@ class Driver:
     version: str = ""  # versão que seria instalada hoje
     installed: str = ""  # versão instalada, ou vazio
     recommended: bool = False
+    ready: bool = False  # tem módulo pronto para o kernel: pode ser instalado pelo app
 
     @property
     def branch(self):
@@ -61,6 +66,23 @@ def parse_devices(text):
     return found
 
 
+def parse_ready(text):
+    """Saída de `ubuntu-drivers list`: drivers com módulo pronto e assinado."""
+    found = re.findall(r"^(\S+), \(kernel modules provided by \S+\)$", text, re.M)
+    return {name for name in found if NAME.fullmatch(name)}
+
+
+def previous(drivers):
+    """Pacote do último driver usado que não é o atual, ou vazio."""
+    try:
+        data = json.loads(HISTORY.read_text("utf-8"))
+        names = [e["package"] for e in data]
+    except (OSError, ValueError, TypeError, KeyError):
+        return ""
+    current = next((d.package for d in drivers if d.installed), None)
+    return next((n for n in reversed(names) if isinstance(n, str) and NAME.fullmatch(n) and n != current), "")
+
+
 def parse_policy(text):
     """Saída de `apt-cache policy`: {pacote: (instalada, disponível)}."""
     found, name = {}, None
@@ -83,7 +105,10 @@ def available():
     """Lista do mais novo para o mais antigo; vazia onde não há apt."""
     if not shutil.which("apt-cache"):
         return []
-    offered = parse_devices(_run("ubuntu-drivers", "devices"))
+    # Cada consulta leva alguns segundos: as duas rodam ao mesmo tempo.
+    with ThreadPoolExecutor() as pool:
+        devices, listed = pool.map(lambda what: _run("ubuntu-drivers", what), ("devices", "list"))
+    offered, ready = parse_devices(devices), parse_ready(listed)
     names = sorted({*offered, *installed_packages()})
     if not names:
         return []
@@ -92,7 +117,7 @@ def available():
     for name in names:
         installed, version = (("" if v == "(none)" else v) for v in policy.get(name, ("", "")))
         if installed or version:
-            drivers.append(Driver(name, version, installed, offered.get(name, False)))
+            drivers.append(Driver(name, version, installed, offered.get(name, False), name in ready))
     return sorted(drivers, key=lambda d: (d.server, -d.branch, not d.open))
 
 

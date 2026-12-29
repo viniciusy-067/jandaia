@@ -32,7 +32,7 @@ Painel nativo para placas NVIDIA no Linux, familiar para quem vem do Windows.
 - **Configurações globais e por jogo**, aplicadas com um clique e sem digitar comandos.
 - **Biblioteca da Steam** encontrada sozinha, em todos os discos.
 - **Desempenho ao vivo:** uso, temperatura, memória, clocks e consumo.
-- **Driver:** versão instalada, atualizações e versões recomendadas para a sua placa, em sistemas baseados no Ubuntu.
+- **Driver:** instalar, atualizar e voltar ao anterior com um clique, em sistemas baseados no Ubuntu (pacote `.deb`).
 - **Saúde do driver:** mostra problemas com kernel, Secure Boot e instalação, e como corrigir.
 - **Ícone na barra**, com avisos de versão nova do app e do driver, como a Steam.
 - **Mesmo visual em qualquer distribuição.**
@@ -120,6 +120,19 @@ Todos começam em **Controlado pelo aplicativo**, que não altera nada.
 
 ## Problemas comuns
 
+**A tela não abre depois de trocar o driver:**
+
+1. Aperte `Ctrl+Alt+F3` e entre com seu usuário e sua senha.
+2. Volte ao driver anterior, com a internet ligada:
+   ```sh
+   sudo /usr/libexec/jandaia-helper driver-restore
+   ```
+3. Reinicie com `sudo reboot`.
+
+Se nem o terminal aparecer, ligue o computador segurando `Shift` ou apertando `Esc`, escolha as opções avançadas e o modo de recuperação, ative a rede, abra o terminal de root e use o mesmo comando. Isso só funciona para trocas feitas pelo Jandaia.
+
+**O driver novo piorou um jogo:** em **Drivers**, use **Voltar ao driver**. Isso troca de série, por exemplo da 620 para a 580. Uma atualização dentro da mesma série não pode ser desfeita pelo app, porque o repositório nem sempre guarda a versão antiga.
+
 **`Arquivo sem suporte ./jandaia.deb`:** o arquivo não está na pasta atual. Use o comando de instalação completo, que baixa e instala.
 
 **Um jogo não abre depois de remover a versão 0.1.0 ou a pasta `~/.local/share/jandaia`:** na Steam, abra Propriedades do jogo e apague o trecho `jandaia-run` das opções de inicialização. O arquivo original fica guardado ao lado do `localconfig.vdf`, com `.jandaia-` e a data no nome.
@@ -130,7 +143,7 @@ Todos começam em **Controlado pelo aplicativo**, que não altera nada.
 
 ## Como funciona
 
-O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Os ajustes não dependem de nada em segundo plano: o ícone na barra é opcional. A senha só é pedida para instalar uma atualização do `.deb` ou procurar atualizações do driver.
+O Jandaia coloca o `jandaia-run` antes de `%command%` nas opções de inicialização da Steam, preservando o que já estava lá e guardando uma cópia do arquivo. Quando o jogo abre, o `jandaia-run` lê `~/.config/jandaia/profiles.json`, define as variáveis do driver, do DXVK-NVAPI e do MangoHud e entrega o processo ao jogo. Os ajustes não dependem de nada em segundo plano: o ícone na barra é opcional. A senha só é pedida para instalar uma atualização do `.deb` ou para procurar e trocar drivers.
 
 ## Desenvolvimento
 

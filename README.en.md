@@ -21,7 +21,7 @@ The interface is currently in Portuguese only. [Help us translate it](https://gi
 - Global and per-game settings applied with one click: DLSS overrides, FPS limit, V-Sync, anisotropic filtering, sharpening, preferred GPU, shader cache, GameMode and an on-screen overlay.
 - Automatic Steam library detection across all drives.
 - Live GPU usage, temperature, memory, clocks and power.
-- Installed driver version, updates and the versions recommended for your card on Ubuntu-based systems.
+- Install, update and roll back the driver on Ubuntu-based systems (`.deb` package). If the screen does not come back, run `sudo /usr/libexec/jandaia-helper driver-restore` from a terminal.
 - Tray icon with update notices; the app can keep running in the background or start with the system (both optional).
 
 ## Install
@@ -50,7 +50,7 @@ Early release. The app has been used on one RTX 3050 laptop (driver 580, X11). S
 
 ## How it works
 
-Jandaia puts `jandaia-run` before `%command%` in the Steam launch options, keeping what was already there and backing up the file. When a game starts, `jandaia-run` reads `~/.config/jandaia/profiles.json`, sets the driver, DXVK-NVAPI and MangoHud variables and hands the process over to the game. Game settings do not depend on anything running in the background; the tray icon is optional. Your password is only requested to install a `.deb` update or refresh the driver list.
+Jandaia puts `jandaia-run` before `%command%` in the Steam launch options, keeping what was already there and backing up the file. When a game starts, `jandaia-run` reads `~/.config/jandaia/profiles.json`, sets the driver, DXVK-NVAPI and MangoHud variables and hands the process over to the game. Game settings do not depend on anything running in the background; the tray icon is optional. Your password is only requested to install a `.deb` update or to look for and change drivers.
 
 ## Contributing
 
