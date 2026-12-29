@@ -79,6 +79,22 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker run --rm -v "$PWD:/src:ro" ${{ matrix.imagem }} sh /src/tests/distro_check.sh
 
+  pacotes:
+    name: Pacote para ${{ matrix.nome }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nome: AUR, imagem: "archlinux:latest"}
+          - {nome: COPR, imagem: "fedora:latest"}
+          - {nome: PPA, imagem: "ubuntu:24.04"}
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/preparar.sh
+      - run: docker run --rm -v "$PWD:/src:ro" ${{ matrix.imagem }} sh /src/tests/package_check.sh
+
   appimage:
     name: Montar AppImage
     runs-on: ubuntu-24.04

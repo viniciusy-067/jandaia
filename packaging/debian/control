@@ -1,0 +1,17 @@
+Source: jandaia
+Section: utils
+Priority: optional
+Maintainer: viniciusy-067 <157183731+viniciusy-067@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/viniciusy-067/jandaia
+
+Package: jandaia
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4), librsvg2-common
+Recommends: mangohud, gamemode, pkexec
+Description: Per-game settings and monitoring for NVIDIA cards
+ Native Linux panel for NVIDIA cards, organized in a way that feels
+ familiar to people coming from Windows. Community project, not
+ affiliated with NVIDIA.

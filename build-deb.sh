@@ -2,19 +2,11 @@
 # Gera dist/jandaia_<versão>_all.deb
 set -eu
 cd "$(dirname "$0")"
-id=io.github.viniciusy_067.Jandaia
 version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' jandaia/__init__.py)
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-install -Dm755 -t "$root/usr/bin" bin/jandaia bin/jandaia-run
-install -Dm755 -t "$root/usr/libexec" helper/jandaia-helper
-install -Dm644 -t "$root/usr/share/polkit-1/actions" helper/*.policy
-install -Dm644 -t "$root/usr/share/jandaia/jandaia" jandaia/*.py jandaia/style.css
-install -Dm644 -t "$root/usr/share/jandaia/jandaia/icons" jandaia/icons/*.svg
-install -Dm644 -t "$root/usr/share/applications" "data/$id.desktop"
-install -Dm644 -t "$root/usr/share/metainfo" "data/$id.metainfo.xml"
-install -Dm644 -t "$root/usr/share/icons/hicolor/scalable/apps" "data/$id.svg"
+make -s install install-helper DESTDIR="$root"
 install -Dm644 LICENSE "$root/usr/share/doc/jandaia/copyright"
 mkdir -p "$root/DEBIAN" dist
 cat > "$root/DEBIAN/control" <<EOF
