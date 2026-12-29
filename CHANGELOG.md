@@ -8,6 +8,7 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 - Página Drivers no Debian, Fedora, Arch, openSUSE e derivados: mostra a versão instalada e a disponível, avisa de atualização e indica o comando do sistema e o guia oficial. A instalação pelo app continua só nos sistemas baseados no Ubuntu.
 - Escolha da cor de destaque em Ajustes: laranja, amarelo ou azul.
+- Imagens, descrição completa e novidades de cada versão nas lojas de aplicativos, também dentro do AppImage.
 
 ### Mudado
 

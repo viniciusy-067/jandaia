@@ -57,6 +57,7 @@ install -m755 /src/packaging/AppRun $A/AppRun
 cp /src/data/$id.desktop /src/data/$id.svg $A/
 install -Dm644 -t $A/usr/share/icons/hicolor/scalable/apps /src/data/$id.svg
 install -Dm644 -t $A/usr/share/applications /src/data/$id.desktop
+install -Dm644 /src/data/$id.metainfo.xml $A/usr/share/metainfo/$id.appdata.xml
 
 cd /tmp
 curl -fsSLo appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
