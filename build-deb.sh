@@ -21,7 +21,7 @@ Version: $version
 Architecture: all
 Maintainer: viniciusy-067 <157183731+viniciusy-067@users.noreply.github.com>
 Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4), librsvg2-common
-Recommends: mangohud, gamemode
+Recommends: mangohud, gamemode, pkexec
 Section: utils
 Priority: optional
 Homepage: https://github.com/viniciusy-067/jandaia

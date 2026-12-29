@@ -61,6 +61,11 @@ preferencesgroup list > row { border-radius: 0; border-bottom: 1px solid #2c2c2c
 .table-head { background: #252525; font-weight: 700; padding: 15px 16px; }
 .table-row { padding: 13px 16px; border-top: 1px solid #292929; }
 
+banner > revealer > widget { background: #24351b; color: #eaf5e4; }
+switch:checked { background: @accent_bg_color; }
+switch:checked > slider { background: #ffffff; }
+banner button { font-weight: 700; }
+
 .actionbar { background: #222222; border-top: 1px solid #2e2e2e; padding: 10px 20px; }
 .tile { background: #222222; padding: 16px; }
 .tile .value { font-size: 26px; font-weight: 700; }
