@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from jandaia import admin  # noqa: E402
 from jandaia import drivers as D  # noqa: E402
+from jandaia import health as H  # noqa: E402
 from jandaia import options as O  # noqa: E402
 from jandaia import steam as S  # noqa: E402
 from jandaia import updater as U  # noqa: E402
@@ -486,3 +487,128 @@ class OptionsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Health(unittest.TestCase):
+    """Um sistema de mentira, montado em uma pasta, com um problema por vez."""
+
+    NOW, NEXT = "7.0.0-44-generic", "7.0.0-56-generic"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.write("sys/bus/pci/devices/0000:01:00.0/vendor", "0x10de\n")
+        self.write("sys/bus/pci/devices/0000:01:00.0/class", "0x030000\n")
+        self.write("proc/driver/nvidia/version", "NVRM version: NVIDIA UNIX Open Kernel Module  580.196.07  Release\n")
+        self.write("proc/modules", "nvidia 14741504 35 - Live 0x0\n")
+        self.write("var/lib/dpkg/status", "")
+        self.write("usr/bin/ls", "")
+        self.secure_boot(0)
+        (self.root / "boot").mkdir()
+        (self.root / "boot/vmlinuz").symlink_to(f"vmlinuz-{self.NEXT}")
+        self.modules = {self.NOW: ("580.196.07", "Canonical"), self.NEXT: ("580.196.07", "Canonical")}
+        self.audit, self.packages, self.modinfo = "", "ii  nvidia-driver-580-open\n", True
+        self.free = 100 * H.GB
+        for patch in (mock.patch.object(H, "_run", self.run_command), mock.patch.object(H, "_free", lambda p: self.free),
+                      mock.patch.object(H.os, "uname", lambda: mock.Mock(release=self.NOW))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def secure_boot(self, value):
+        path = self.root / H.SECURE_BOOT
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(bytes([6, 0, 0, 0, value]))
+
+    def run_command(self, *command):
+        if command[0] == "modinfo":
+            if not self.modinfo:
+                return ""
+            if command[1] == "--version":
+                return "kmod version 31\n"
+            version, signer = self.modules.get(command[2], ("", "")) if command[5] == "nvidia" else ("", "")
+            return {"version": version, "signer": signer}[command[4]] + "\n"
+        return self.audit if command[0] == "dpkg" else self.packages
+
+    def problems(self):
+        return {c.title: (c.status, c.text) for c in H.check(self.root) if c.status != H.OK}
+
+    def only(self, title, status, *words):
+        problems = self.problems()
+        self.assertEqual(list(problems), [title])
+        self.assertEqual(problems[title][0], status)
+        for word in words:
+            self.assertIn(word, problems[title][1])
+
+    def test_healthy(self):
+        self.assertEqual(self.problems(), {})
+        self.assertEqual(len(H.check(self.root)), 6)
+        self.secure_boot(1)
+        self.assertEqual(self.problems(), {})
+
+    def test_next_kernel_without_driver(self):
+        del self.modules[self.NEXT]
+        self.only("Próxima vez que ligar", H.ERROR, self.NEXT, "antes de reiniciar")
+
+    def test_updated_but_not_restarted(self):
+        self.modules[self.NOW] = ("620.73.04", "Canonical")
+        self.only("Driver em funcionamento", H.WARNING, "620.73.04", "580.196.07", "Reinicie")
+
+    def test_nouveau_in_use(self):
+        (self.root / "proc/driver/nvidia/version").unlink()
+        self.write("proc/modules", "nouveau 1 0 - Live 0x0\n")
+        self.only("Driver em funcionamento", H.ERROR, "nouveau")
+
+    def test_nothing_installed(self):
+        (self.root / "proc/driver/nvidia/version").unlink()
+        self.write("proc/modules", "")
+        self.modules.clear()
+        (self.root / "boot/vmlinuz").unlink()
+        self.write(f"lib/modules/{self.NOW}/modules.dep", "")
+        self.only("Driver em funcionamento", H.ERROR, "não está instalado")
+
+    def test_secure_boot_refuses_the_module(self):
+        (self.root / "proc/driver/nvidia/version").unlink()
+        self.secure_boot(1)
+        self.modules = {k: ("580.196.07", "") for k in self.modules}
+        problems = self.problems()
+        self.assertEqual(set(problems), {"Driver em funcionamento", "Secure Boot"})
+        self.assertIn("não tem assinatura", problems["Secure Boot"][1])
+
+    def test_next_module_unsigned(self):
+        self.secure_boot(1)
+        self.modules[self.NEXT] = ("580.196.07", "")
+        self.only("Secure Boot", H.WARNING, "próximo kernel")
+
+    def test_run_file(self):
+        self.write("usr/bin/nvidia-uninstall", "")
+        self.only("Origem do driver", H.ERROR, "misturados")
+        self.packages = "rc  nvidia-driver-580-open\n"
+        self.only("Origem do driver", H.WARNING, ".run")
+
+    def test_interrupted_and_full_disk(self):
+        self.audit = "The following packages are only half configured"
+        self.only("Pacotes do sistema", H.ERROR, "dpkg --configure -a")
+        self.audit, self.free = "", H.GB
+        self.only("Espaço em disco", H.WARNING, "1.0 GB")
+
+    def test_without_card(self):
+        self.write("sys/bus/pci/devices/0000:01:00.0/vendor", "0x8086\n")
+        self.only("Driver em funcionamento", H.WARNING, "Nenhuma placa")
+
+    def test_missing_tools_are_not_a_problem(self):
+        self.modinfo = False
+        (self.root / "var/lib/dpkg/status").unlink()
+        self.assertEqual(self.problems(), {})
+
+    def test_newest_kernel_when_there_is_no_link(self):
+        (self.root / "boot/vmlinuz").unlink()
+        for release in ("6.9.1-1", "6.10.0-2", "6.10.0-1"):
+            self.write(f"lib/modules/{release}/modules.dep", "")
+        self.write("lib/modules/7.0.0-sobra/outro", "")
+        self.assertEqual(H.next_kernel(self.root), "6.10.0-2")

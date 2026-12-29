@@ -9,6 +9,7 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 - Ícone na barra, perto do relógio: ao fechar a janela, o Jandaia pode continuar em segundo plano. Ele pergunta na primeira vez, e dá para mudar em Ajustes.
 - Menu do ícone com Abrir, Drivers, Desempenho e Sair, e um ponto vermelho quando houver versão nova do Jandaia ou do driver.
 - Opção para iniciar com o sistema, direto na barra (desligada por padrão).
+- Saúde do driver, na página Drivers: confere se o driver está em uso e pronto para o próximo kernel, o Secure Boot, instalações misturadas ou interrompidas e o espaço em disco, com a correção sugerida.
 
 ## [0.3.0] - 2026-12-29
 

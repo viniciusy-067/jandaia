@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, admin, drivers, gpu, options, steam, updater  # noqa: E402
+from . import APP_ID, __version__, admin, drivers, gpu, health, options, steam, updater  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
 from .install import install_shim, shim_path  # noqa: E402
 from .profiles import Profiles  # noqa: E402
@@ -338,6 +338,7 @@ class Window(Adw.ApplicationWindow):
         self.stack.set_visible_child_name(key)
         if key == "drivers":
             self.app.drivers_seen()
+            self.load_health()
         self.update_monitor()
 
     def update_monitor(self):
@@ -499,6 +500,12 @@ class Window(Adw.ApplicationWindow):
                 ["software-properties-gtk", "--open-tab=4"], start_new_session=True), "caps"))
         p.append(actions)
 
+        group = Adw.PreferencesGroup()
+        self.health_row = Adw.ExpanderRow(title="Saúde do driver", subtitle="Verificando…")
+        self.health_items = []
+        group.add(self.health_row)
+        p.append(group)
+
         self.versions = box(spacing=0, visible=False)
         self.versions.add_css_class("table")
         self.server_check = Gtk.CheckButton(label="Mostrar versões para servidores", visible=False)
@@ -525,6 +532,33 @@ class Window(Adw.ApplicationWindow):
 
         def work():
             GLib.idle_add(show, drivers.available(), gpu.static_info().get("driver"))
+        threading.Thread(target=work, daemon=True).start()
+
+    def load_health(self):
+        """Verifica de novo a cada visita à página: leva uma fração de segundo."""
+        def show(checks):
+            for row in self.health_items:
+                self.health_row.remove(row)
+            self.health_items = []
+            for c in checks:
+                row = Adw.ActionRow(title=c.title, subtitle=GLib.markup_escape_text(c.text),
+                                    subtitle_selectable=True)
+                text, *style = {health.OK: ("Certo",), health.WARNING: ("Atenção", "badge-warning"),
+                                health.ERROR: ("Corrigir", "badge-error")}[c.status]
+                row.add_suffix(Gtk.Label(label=text, valign=Gtk.Align.CENTER, css_classes=["badge", *style]))
+                self.health_row.add_row(row)
+                self.health_items.append(row)
+            self.health_row.set_subtitle(health.summary(checks))
+            if any(c.status != health.OK for c in checks):
+                self.health_row.set_expanded(True)
+
+        def work():
+            try:
+                checks = health.check()
+            except OSError as e:
+                GLib.idle_add(self.health_row.set_subtitle, f"Não foi possível verificar: {e}")
+            else:
+                GLib.idle_add(show, checks)
         threading.Thread(target=work, daemon=True).start()
 
     def show_versions(self):
@@ -568,6 +602,7 @@ class Window(Adw.ApplicationWindow):
         def finish(error):
             self.refresh_btn.set_sensitive(True)
             self.load_drivers()
+            self.load_health()
             self.toast(f"Não deu certo: {error}" if error else "Lista de drivers atualizada.")
         threading.Thread(target=work, daemon=True).start()
 

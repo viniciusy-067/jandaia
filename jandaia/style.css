@@ -68,6 +68,8 @@ banner button { font-weight: 700; }
 
 .badge { background: #333333; padding: 3px 10px; font-size: 12px; font-weight: 600; }
 .badge-on { background: @accent_bg_color; color: @accent_fg_color; }
+.badge-warning { background: #f7b733; color: #17201c; }
+.badge-error { background: #c8321f; color: #ffffff; }
 
 .actionbar { background: #222222; border-top: 1px solid #2e2e2e; padding: 10px 20px; }
 .tile { background: #222222; padding: 16px; }
