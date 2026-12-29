@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 from jandaia import admin  # noqa: E402
 from jandaia import drivers as D  # noqa: E402
 from jandaia import health as H  # noqa: E402
+from jandaia import colors  # noqa: E402
 from jandaia import options as O  # noqa: E402
 from jandaia import steam as S  # noqa: E402
 from jandaia import updater as U  # noqa: E402
@@ -629,6 +630,38 @@ class OptionsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Colors(unittest.TestCase):
+    @staticmethod
+    def contrast(a, b):
+        def light(color):
+            parts = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            r, g, b = (p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        high, low = sorted((light(a), light(b)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+
+    def test_every_color_is_complete_and_readable(self):
+        for key, (_, values) in colors.COLORS.items():
+            with self.subTest(key):
+                self.assertEqual(len(values), len(colors.NAMES))
+                c = dict(zip(colors.NAMES, values))
+                for text, back in ((c["accent_fg_color"], c["accent_bg_color"]), (c["accent_color"], "#262626"),
+                                   (c["notice_fg"], c["notice_bg"]), (c["attention_fg"], c["attention_bg"])):
+                    self.assertGreaterEqual(self.contrast(text, back), 4.5, (text, back))
+                self.assertNotEqual(c["attention_bg"], c["accent_bg_color"])
+
+    def test_style_only_uses_known_colors(self):
+        style = (Path(colors.__file__).with_name("style.css")).read_text("utf-8")
+        known = set(colors.NAMES) | set(re.findall(r"@define-color (\w+)", style))
+        self.assertLessEqual(set(re.findall(r"@(\w+)", style)) - {"define"}, known)
+
+    def test_unknown_choice_uses_the_default(self):
+        for saved, expected in (("blue", "blue"), ("roxo", colors.DEFAULT), (["blue"], colors.DEFAULT),
+                                (None, colors.DEFAULT)):
+            with mock.patch.object(O, "get", return_value=saved):
+                self.assertEqual(colors.chosen(), expected)
 
 
 class Health(unittest.TestCase):

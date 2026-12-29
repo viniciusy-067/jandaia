@@ -7,6 +7,11 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 ### Adicionado
 
 - Página Drivers no Debian, Fedora, Arch, openSUSE e derivados: mostra a versão instalada e a disponível, avisa de atualização e indica o comando do sistema e o guia oficial. A instalação pelo app continua só nos sistemas baseados no Ubuntu.
+- Escolha da cor de destaque em Ajustes: laranja, amarelo ou azul.
+
+### Mudado
+
+- O verde deu lugar às cores próprias do Jandaia, com o laranja do bico da ave como padrão. A organização das telas é a mesma.
 
 ## [0.5.0] - 2026-12-29
 

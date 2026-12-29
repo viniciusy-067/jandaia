@@ -18,6 +18,7 @@ Informe a placa, a versão do driver, a distribuição, X11 ou Wayland, o jogo, 
 | `jandaia/health.py` | Verificação da saúde do driver |
 | `jandaia/tray.py` | Ícone na barra |
 | `jandaia/options.py` | Preferências do app e início com o sistema |
+| `jandaia/colors.py` | Cores de destaque |
 | `jandaia/app.py` | Interface |
 | `helper/` | Programa que roda como administrador e as permissões dele |
 

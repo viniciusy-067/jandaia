@@ -168,6 +168,15 @@ class Check(A.App):
             assert requested[-1] == "driver-restore" and requested.count("reiniciar") == 1, requested
             assert asked == ["Voltar ao driver 595?", "Não reinicie ainda"], asked
 
+        def color():
+            w.go("settings")
+            assert A.colors.chosen() == "orange", "sem escolha, vale a cor padrão"
+            w.color_row.set_selected(list(A.colors.COLORS).index("blue"))
+
+        def color_changed():
+            assert A.colors.chosen() == "blue", "a escolha precisa ficar salva"
+            assert w.graph.get_color().to_string() == "rgb(43,166,198)", w.graph.get_color().to_string()
+
         def update():
             shot = os.environ.get("UI_CHECK_SHOT")
             if shot:
@@ -180,7 +189,7 @@ class Check(A.App):
         def still_open():
             raise AssertionError(f"o app não fechou para reabrir na versão nova: {asked}")
 
-        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, drivers, drivers_done, driver_installed, driver_risky, lambda: w.go("settings"), update, lambda: None, lambda: None, still_open]
+        steps = [migrated, pick, draft_survives, one_linked, all_linked, restored, pages, drivers, drivers_done, driver_installed, driver_risky, color, color_changed, update, lambda: None, lambda: None, still_open]
 
         def run(i=0):
             steps[i]()
