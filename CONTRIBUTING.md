@@ -34,6 +34,7 @@ Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `b
 - Mudou a troca de driver? Rode `tests/driver_check.sh` em um contêiner, como explicado no começo do arquivo. Nunca rode no seu sistema.
 - Mudou a consulta de drivers? Rode `tests/distro_check.sh` em um contêiner de cada distribuição.
 - Mudou a interface? Rode também `python3 tests/ui_check.py`, que usa uma Steam falsa e não toca na sua.
+- Mudou os arquivos instalados ou `packaging/`? Rode `packaging/preparar.sh` e `tests/package_check.sh` em contêiner.
 - Mudou o ícone na barra? Rode `dbus-run-session -- python3 tests/tray_check.py`, que usa uma barra falsa.
 
 ## Fluxo
@@ -47,10 +48,18 @@ Para criar um ajuste, acrescente um `Setting` no catálogo e trate o valor em `b
 - tradução da interface;
 - jogos do Lutris e do Heroic;
 - Steam em Flatpak;
-- pacotes para Arch e Fedora;
 - gravação com o gpu-screen-recorder.
 
 ## Lançar uma versão
 
 1. Em um pull request, atualize `__version__`, o `metainfo.xml` e o `CHANGELOG.md`.
 2. Depois do merge, crie a tag `vX.Y.Z` na `main`. A automação monta, testa e publica os pacotes.
+
+### Enviar para as lojas
+
+Os pacotes usam o código da versão publicada. Na `main`, depois do lançamento, rode `packaging/preparar.sh --publicada`. Os arquivos ficam em `dist/lojas`:
+
+- **AUR:** `aur/PKGBUILD`. Gere o `.SRCINFO` com `makepkg --printsrcinfo > .SRCINFO` e envie os dois.
+- **COPR:** `copr/`, com o `.spec` e o código.
+- **PPA:** `ppa/<série>`. Rode `debuild -S` com a sua chave GPG e envie com `dput`.
+- **AppImageHub:** um arquivo `data/Jandaia` com o endereço do repositório. O teste deles roda no Ubuntu LTS mais antigo com suporte e só passa quando ele for o 24.04, porque o AppImage precisa da glibc 2.39.

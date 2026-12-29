@@ -1,0 +1,18 @@
+# Maintainer: viniciusy-067 <157183731+viniciusy-067@users.noreply.github.com>
+pkgname=jandaia
+pkgver=@VERSAO@
+pkgrel=1
+pkgdesc="Per-game settings and monitoring for NVIDIA cards"
+arch=(any)
+url="https://github.com/viniciusy-067/jandaia"
+license=(GPL-3.0-or-later)
+depends=(python python-gobject python-cairo glib2 gtk4 libadwaita librsvg hicolor-icon-theme)
+optdepends=('nvidia-utils: driver and card information'
+            'mangohud: on-screen statistics and frame rate limit'
+            'gamemode: performance mode in games')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('@SHA256@')
+
+package() {
+  make -C "$pkgname-$pkgver" DESTDIR="$pkgdir" install
+}
