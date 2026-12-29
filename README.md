@@ -63,8 +63,10 @@ O [MangoHud](https://github.com/flightlessmango/MangoHud) e o [GameMode](https:/
 
 ### Desinstalar
 
-1. No app, use **Ajustes > Remover o Jandaia de todos os jogos**. Sem isso, a Steam continuará chamando um programa que não existe mais, e os jogos podem não abrir.
-2. Rode `sudo apt remove jandaia` ou apague o AppImage e a pasta `~/.local/share/jandaia`.
+1. No app, use **Ajustes > Remover o Jandaia de todos os jogos**, para devolver as opções originais da Steam.
+2. Rode `sudo apt remove jandaia` ou apague o AppImage.
+
+Esqueceu o primeiro passo? Os jogos continuam abrindo: a Steam usa um lançador pequeno em `~/.local/share/jandaia`, que sem o Jandaia só abre o jogo. Não apague essa pasta enquanto houver jogos ligados. Na versão 0.1.0 instalada pelo `.deb`, o primeiro passo é obrigatório.
 
 ## Usar
 
@@ -110,7 +112,7 @@ Todos começam em **Controlado pelo aplicativo**, que não altera nada.
 
 **`Arquivo sem suporte ./jandaia.deb`:** o arquivo não está na pasta atual. Use o comando de instalação completo, que baixa e instala.
 
-**Um jogo não abre depois de remover o app:** na Steam, abra Propriedades do jogo e apague o trecho `jandaia-run` das opções de inicialização. O arquivo original fica guardado ao lado do `localconfig.vdf`, com `.jandaia-` e a data no nome.
+**Um jogo não abre depois de remover a versão 0.1.0 ou a pasta `~/.local/share/jandaia`:** na Steam, abra Propriedades do jogo e apague o trecho `jandaia-run` das opções de inicialização. O arquivo original fica guardado ao lado do `localconfig.vdf`, com `.jandaia-` e a data no nome.
 
 **Meu jogo não aparece:** por enquanto, só entram jogos instalados pela Steam que não seja Flatpak.
 

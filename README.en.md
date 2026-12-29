@@ -39,7 +39,7 @@ chmod +x Jandaia-x86_64.AppImage
 ./Jandaia-x86_64.AppImage
 ```
 
-**Before uninstalling**, use *Ajustes > Remover o Jandaia de todos os jogos*. Otherwise Steam keeps calling a program that no longer exists and your games may not start.
+Before uninstalling, use *Ajustes > Remover o Jandaia de todos os jogos* to restore your Steam launch options. If you forget, games still start through a small launcher kept in `~/.local/share/jandaia`, so do not delete that folder while games are linked. With version 0.1.0 installed from the `.deb`, this step is mandatory.
 
 ## Status
 

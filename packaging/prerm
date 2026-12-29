@@ -1,0 +1,15 @@
+#!/bin/sh
+# Avisa quem ainda tem jogos ligados do jeito da versão 0.1.0 (/usr/bin/jandaia-run).
+set -e
+if [ "$1" = remove ]; then
+    getent passwd | cut -d: -f6 | sort -u | while read -r home; do
+        for root in .steam/steam .steam/debian-installation .local/share/Steam; do
+            if grep -qs '/usr/bin/jandaia-run' "$home/$root"/userdata/*/config/localconfig.vdf; then
+                echo "Jandaia: há jogos ligados do jeito antigo, e eles podem não abrir sem o app."
+                echo "Na Steam, apague \"/usr/bin/jandaia-run\" das opções de inicialização de cada jogo,"
+                echo "ou reinstale o Jandaia, abra-o e aceite atualizar a ligação dos jogos."
+                break
+            fi
+        done
+    done || true
+fi

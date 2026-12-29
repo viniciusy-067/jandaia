@@ -33,6 +33,15 @@ jobs:
           jandaia-run echo ok
           desktop-file-validate data/*.desktop
           appstreamcli validate --no-net data/*.metainfo.xml
+      - name: Desinstalar não pode impedir um jogo de abrir
+        run: |
+          runner=$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, "/usr/share/jandaia"); from jandaia.install import install_shim; print(install_shim())')
+          grep -q /usr/bin/jandaia-run "$runner"
+          mkdir -p ~/.steam/steam/userdata/1/config
+          echo '"LaunchOptions" "\"/usr/bin/jandaia-run\" %command%"' > ~/.steam/steam/userdata/1/config/localconfig.vdf
+          sudo apt-get remove -y jandaia | tee remocao.log
+          grep -q "opções de inicialização" remocao.log
+          [ "$("$runner" echo abriu)" = abriu ]
       - uses: actions/upload-artifact@v7
         with:
           name: deb

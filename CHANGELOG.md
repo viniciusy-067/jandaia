@@ -4,6 +4,10 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+### Corrigido
+
+- Desinstalar o Jandaia não impede mais os jogos de abrir. Quem usou a versão 0.1.0 recebe um aviso para atualizar a ligação dos jogos.
+
 ## [0.1.0] - 2026-12-29
 
 ### Adicionado

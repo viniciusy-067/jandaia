@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 from jandaia import steam as S  # noqa: E402
 from jandaia.catalog import APP, SETTINGS, build_launch, clean  # noqa: E402
 from jandaia.gpu import plausible_power  # noqa: E402
+from jandaia.install import install_shim  # noqa: E402
 from jandaia.profiles import Profiles  # noqa: E402
 
 VDF = '''"UserLocalConfigStore"
@@ -159,20 +161,35 @@ class Runner(unittest.TestCase):
             self.assertIn("HOME", self.run_it(bad))
 
 
-class FixedRunner(unittest.TestCase):
-    def test_copy_runs_alone(self):
-        try:
-            from jandaia.app import install_runner
-        except (ImportError, ValueError):
-            self.skipTest("GTK 4 não disponível")
-        with tempfile.TemporaryDirectory() as d:
+class Shim(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="casa com espaço ")
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        (self.home / "jandaia").mkdir()
+        (self.home / "jandaia/profiles.json").write_text('{"global": {"threaded": "on"}}')
+
+    def run_shim(self, path, *args):
+        r = subprocess.run([path, *args], env={"PATH": os.environ["PATH"], "XDG_CONFIG_HOME": self.tmp.name},
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_appimage_copy_then_uninstalled(self):
+        with mock.patch.dict(os.environ, {"APPIMAGE": "/x"}):
             for _ in range(2):  # instalar por cima também precisa funcionar
-                path = install_runner(d)
-            Path(d, "jandaia").mkdir()
-            Path(d, "jandaia/profiles.json").write_text('{"global": {"threaded": "on"}}')
-            r = subprocess.run([path, "env"], env={"PATH": os.environ["PATH"], "XDG_CONFIG_HOME": d},
-                               capture_output=True, text=True)
-            self.assertIn("__GL_THREADED_OPTIMIZATIONS=1", r.stdout)
+                path = install_shim(self.home)
+        self.assertIn("__GL_THREADED_OPTIMIZATIONS=1", self.run_shim(path, "env"))
+        shutil.rmtree(self.home / ".local/share/jandaia/app")
+        self.assertNotIn("__GL_THREADED", self.run_shim(path, "env"))
+        self.assertEqual(self.run_shim(path, "--", "printf", "%s|", "a b", "c"), "a b|c|")
+
+    def test_link_recognizes_old_runner(self):
+        path = install_shim(self.home)
+        old = S.link("A=1 %command%", "/usr/bin/jandaia-run")
+        self.assertFalse(S.uses(old, path))
+        self.assertEqual(S.link(old, path), f'A=1 "{path}" %command%')
+        self.assertTrue(S.uses(S.link(old, path), path))
 
 
 class Docs(unittest.TestCase):

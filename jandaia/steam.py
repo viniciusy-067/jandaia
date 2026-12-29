@@ -101,6 +101,10 @@ def is_linked(options):
     return "jandaia-run" in options
 
 
+def uses(options, runner):
+    return f'"{runner}" ' in options
+
+
 def link(options, runner):
     """Coloca o jandaia-run logo antes de %command%, mantendo o que já havia."""
     options = unlink(options)

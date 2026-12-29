@@ -33,8 +33,10 @@ cat >> $main <<'P'
 assert not [k for k, v in os.environ.items() if "squashfs-root" in v and k != "PWD"], "ambiente vazou"
 P
 cat "$repo/tests/ui_check.py" >> $main
-APPIMAGE="$image" timeout 60 squashfs-root/AppRun
+UI_CHECK_HOME="$HOME" APPIMAGE="$image" timeout 60 squashfs-root/AppRun
 
 echo "== lançador fixo funciona sem o AppImage"
 rm -rf squashfs-root
 "$HOME/.local/share/jandaia/bin/jandaia-run" echo "lançador ok"
+rm -rf "$HOME/.local/share/jandaia/app"
+"$HOME/.local/share/jandaia/bin/jandaia-run" echo "abre mesmo sem o Jandaia"
