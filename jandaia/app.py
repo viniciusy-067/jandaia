@@ -509,6 +509,17 @@ class Window(Adw.ApplicationWindow):
         self.install_box.append(self.install_bar)
         p.append(self.install_box)
 
+        self.guide = drivers.Guide("", "")
+        self.guide_box = Adw.PreferencesGroup(visible=False)
+        self.guide_row = Adw.ActionRow(title="Como instalar")
+        self.guide_row.add_suffix(button("Guia oficial", lambda: Gio.AppInfo.launch_default_for_uri(self.guide.url),
+                                         "caps"))
+        self.command_row = Adw.ActionRow(title_selectable=True)
+        self.command_row.add_suffix(button("Copiar", self.copy_command, "caps"))
+        self.guide_box.add(self.guide_row)
+        self.guide_box.add(self.command_row)
+        p.append(self.guide_box)
+
         group = Adw.PreferencesGroup()
         self.health_row = Adw.ExpanderRow(title="Saúde do driver", subtitle="Verificando…")
         self.health_items = []
@@ -530,6 +541,19 @@ class Window(Adw.ApplicationWindow):
         self.load_drivers()
         return scrolled(p)
 
+    def copy_command(self):
+        self.get_clipboard().set(self.guide.command)
+        self.toast("Comando copiado.")
+
+    def show_guide(self, found):
+        """Onde o app não instala o driver, mostra o caminho oficial da distribuição."""
+        self.guide = drivers.guide(found)
+        self.guide_box.set_visible(not (admin.available() and any(d.ready for d in found)))
+        self.guide_row.set_title("Como atualizar" if any(d.installed for d in found) else "Como instalar")
+        self.guide_row.set_subtitle(GLib.markup_escape_text(self.guide.text))
+        self.command_row.set_title(GLib.markup_escape_text(self.guide.command))
+        self.command_row.set_visible(bool(self.guide.command))
+
     def load_drivers(self):
         def show(found, version):
             self.driver_list = found
@@ -537,6 +561,7 @@ class Window(Adw.ApplicationWindow):
             current = next((d for d in found if d.installed), None)
             self.driver_row.set_subtitle((version or "não carregado") + (f" ({current.package})" if current else ""))
             self.update_row.set_subtitle(drivers.summary(found))
+            self.show_guide(found)
             self.show_versions()
 
         def work():
@@ -574,7 +599,9 @@ class Window(Adw.ApplicationWindow):
         self.clear(self.versions)
         head = box(False, 0)
         head.add_css_class("table-head")
-        head.append(label("Versões para a sua placa", hexpand=True))
+        # Só o ubuntu-drivers escolhe pela placa; nas outras distribuições, é o que há no repositório.
+        chosen = any(d.recommended for d in self.driver_list)
+        head.append(label("Versões para a sua placa" if chosen else "Versões do sistema", hexpand=True))
         self.versions.append(head)
         everything = self.server_check.get_active()
         before = drivers.previous(self.driver_list) if admin.available() else ""
@@ -588,7 +615,7 @@ class Window(Adw.ApplicationWindow):
             line.add_css_class("table-row")
             line.append(label(d.title, width_request=220))
             line.append(label(drivers.short(d.version or d.installed), width_request=130))
-            line.append(label("Módulo aberto" if d.open else "Módulo proprietário", "dim-label", hexpand=True))
+            line.append(label(d.kind, "dim-label", hexpand=True))
             if d.update:
                 line.append(label("Atualização disponível", "badge", "badge-on"))
             if d.installed:
@@ -601,7 +628,7 @@ class Window(Adw.ApplicationWindow):
                 line.append(b)
             self.versions.append(line)
         self.versions.set_visible(bool(self.driver_list))
-        self.versions_help.set_visible(bool(self.driver_list))
+        self.versions_help.set_visible(any(d.recommended for d in self.driver_list))
         self.server_check.set_visible(any(d.server for d in self.driver_list))
 
     def offer_driver(self, driver):

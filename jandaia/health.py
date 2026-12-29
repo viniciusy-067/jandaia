@@ -159,15 +159,16 @@ def _packages(audit):
     return Check(title, OK, "Nenhuma instalação ficou pela metade.")
 
 
-def _space(free_root, free_boot):
+def _space(free_root, free_boot, has_dpkg=True):
     """free_boot é None quando /boot não é uma partição separada."""
     title = "Espaço em disco"
     if free_root < 3 * GB:
         return Check(title, WARNING, f"Restam {free_root / GB:.1f} GB no disco do sistema. Libere pelo menos 3 GB "
                                      "antes de instalar um driver.", blocks=True)
     if free_boot is not None and free_boot < GB / 4:
-        return Check(title, WARNING, f"Restam {free_boot / 1024 ** 2:.0f} MB em /boot. Remova kernels antigos com "
-                                     "sudo apt autoremove antes de instalar um driver.", blocks=True)
+        how = " com sudo apt autoremove" if has_dpkg else ""
+        return Check(title, WARNING, f"Restam {free_boot / 1024 ** 2:.0f} MB em /boot. Remova kernels antigos{how} "
+                                     "antes de instalar um driver.", blocks=True)
     return Check(title, OK, f"{free_root / GB:.0f} GB livres.")
 
 
@@ -194,7 +195,7 @@ def check(root="/"):
              _secure_boot(secure_boot(root), loaded, now, after),
              _origin(root, packaged),
              _packages(_run("dpkg", "--audit") if has_dpkg else None),
-             _space(_free(root), _free(boot) if os.path.ismount(boot) else None))
+             _space(_free(root), _free(boot) if os.path.ismount(boot) else None, has_dpkg))
     return [c for c in found if c]
 
 

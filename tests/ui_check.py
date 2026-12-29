@@ -142,6 +142,14 @@ class Check(A.App):
             assert rows() == 3, rows()  # título e dois drivers
             w.server_check.set_active(True)
             assert rows() == 4, rows()
+            assert not w.guide_box.get_visible(), "o guia só aparece onde o app não instala"
+            real, A.drivers.guide = A.drivers.guide, lambda found: A.drivers.Guide("Rode & reinicie:", "https://x", "a && b")
+            w.show_guide([A.drivers.Driver("nvidia-utils", "620.5", "620.4")])
+            assert w.guide_box.get_visible() and w.command_row.get_visible()
+            assert w.guide_row.get_title() == "Como atualizar", w.guide_row.get_title()
+            w.copy_command()
+            A.drivers.guide = real
+            w.show_guide(w.driver_list)
             requested.clear()
             asked.clear()
             assert w.restore_driver_btn.get_visible() and "595" in w.restore_driver_btn.get_label()
