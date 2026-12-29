@@ -121,7 +121,7 @@ class Game:
     name: str
     path: Path
     cover: Path | None = None
-    hero: Path | None = None
+    header: Path | None = None
 
 
 class Steam:
@@ -157,7 +157,9 @@ class Steam:
                     continue
                 games[appid] = Game(appid, name, lib / "steamapps/common" / data.get("installdir", ""),
                                     self._art(appid, "library_600x900.jpg"),
-                                    self._art(appid, "library_hero.jpg"))
+                                    self._art(appid, "library_header.jpg")
+                                    or self._art(appid, "header.jpg")
+                                    or self._art(appid, "library_hero.jpg"))
         return sorted(games.values(), key=lambda g: g.name.casefold())
 
     def _art(self, appid, name):

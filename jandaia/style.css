@@ -1,32 +1,66 @@
-@define-color accent_color #f7b733;
-@define-color accent_bg_color #f2a917;
-@define-color accent_fg_color #1b1605;
-@define-color window_bg_color #15171a;
-@define-color view_bg_color #1a1d21;
-@define-color headerbar_bg_color #101214;
-@define-color card_bg_color #21252a;
-
-@define-color window_fg_color #eceef0;
-@define-color view_fg_color #eceef0;
-@define-color headerbar_fg_color #eceef0;
-@define-color card_fg_color #eceef0;
-@define-color popover_bg_color #262a30;
-@define-color popover_fg_color #eceef0;
+/* Visual fixo: igual em qualquer distribuição, sem depender do tema do sistema. */
+@define-color accent_color #6cbd45;
+@define-color accent_bg_color #62b53a;
+@define-color accent_fg_color #0d1408;
+@define-color window_bg_color #1a1a1a;
+@define-color window_fg_color #e6e6e6;
+@define-color view_bg_color #1a1a1a;
+@define-color view_fg_color #e6e6e6;
+@define-color headerbar_bg_color #161616;
+@define-color headerbar_fg_color #cfcfcf;
+@define-color card_bg_color #222222;
+@define-color card_fg_color #e6e6e6;
+@define-color popover_bg_color #2c2c2c;
+@define-color popover_fg_color #e6e6e6;
+@define-color dialog_bg_color #262626;
+@define-color dialog_fg_color #e6e6e6;
 
 window { background-color: @window_bg_color; color: @window_fg_color; }
+button { border-radius: 0; color: @window_fg_color; }
+button.caps { text-transform: uppercase; font-size: 12px; font-weight: 700; padding: 6px 16px; }
 button.suggested-action { background: @accent_bg_color; color: @accent_fg_color; }
+entry { border-radius: 0; background: #2a2a2a; color: @window_fg_color; }
 
-.nav { background: #101214; border-right: 1px solid #25292e; }
-.nav list { background: transparent; }
-.nav row { min-height: 46px; border-radius: 0; margin: 0; padding: 0 14px; border-left: 3px solid transparent; }
-.nav row:selected { background: #1f2328; border-left-color: @accent_color; }
-.nav row:selected image { color: @accent_color; }
-.brand { font-weight: 800; font-size: 18px; letter-spacing: 1px; }
-.page-title { font-size: 24px; font-weight: 700; }
-.games { background: @view_bg_color; }
-.games row { padding: 7px 10px; }
-.games row:selected { background: #2b3037; box-shadow: inset 3px 0 @accent_color; }
-.actionbar { background: #101214; border-top: 1px solid #25292e; padding: 10px 18px; }
-.tile { background: @card_bg_color; border-radius: 10px; padding: 16px; }
+headerbar.titlebar-slim { min-height: 32px; font-size: 12px; padding: 0 4px; background: #161616; color: #cfcfcf; }
+
+.nav { background: #161616; border-right: 1px solid #2b2b2b; }
+.nav row { min-width: 78px; min-height: 66px; padding: 0; margin: 0; border-radius: 0;
+           border-left: 3px solid transparent; color: #b8b8b8; font-size: 12px; background: none; }
+.nav row:hover { background: #222222; }
+.nav row:selected { border-left-color: @accent_bg_color; color: #ffffff; font-weight: 700; }
+
+.page-head { background: #292929; font-size: 18px; font-weight: 700; padding: 15px 18px;
+             box-shadow: 0 2px 4px alpha(black, 0.35); }
+.section { font-size: 15px; font-weight: 700; }
+.ok { color: @accent_color; font-size: 12px; }
+
+.tabline { border-bottom: 1px solid #2e2e2e; margin: 0 20px; }
+.tabs button { background: none; box-shadow: none; border-radius: 0; padding: 14px 22px; margin: 0;
+               border-bottom: 2px solid transparent; color: #c4c4c4; font-weight: 600; }
+.tabs button:checked { color: #ffffff; border-bottom-color: @accent_bg_color; }
+
+.hero { background: linear-gradient(115deg, #1a1a1a 0%, #20301b 60%, #35591f 100%); padding: 0 36px; }
+.brand { font-size: 40px; font-weight: 800; letter-spacing: 5px; }
+.banner { font-size: 17px; font-weight: 600; }
+
+.card-flat { background: #262626; border-radius: 0; padding: 0; }
+.card-flat:hover { background: #323232; }
+.tool { padding: 14px; }
+.caption-bar { padding: 10px 12px; font-size: 13px; font-weight: 500; }
+
+.games { background: transparent; }
+.games row { padding: 8px; border-radius: 0; }
+.games row:hover { background: #242424; }
+.games row:selected { background: #333333; color: #ffffff; }
+.program-head { background: #222222; padding: 10px 16px; }
+
+preferencesgroup list { border-radius: 0; background: #222222; box-shadow: none; }
+preferencesgroup list > row { border-radius: 0; border-bottom: 1px solid #2c2c2c; }
+
+.table { background: #1d1d1d; }
+.table-head { background: #252525; font-weight: 700; padding: 15px 16px; }
+.table-row { padding: 13px 16px; border-top: 1px solid #292929; }
+
+.actionbar { background: #222222; border-top: 1px solid #2e2e2e; padding: 10px 20px; }
+.tile { background: #222222; padding: 16px; }
 .tile .value { font-size: 26px; font-weight: 700; }
-.banner { font-size: 22px; font-weight: 800; }

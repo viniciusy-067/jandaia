@@ -9,6 +9,7 @@ trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 install -Dm755 -t "$root/usr/bin" bin/jandaia bin/jandaia-run
 install -Dm644 -t "$root/usr/share/jandaia/jandaia" jandaia/*.py jandaia/style.css
+install -Dm644 -t "$root/usr/share/jandaia/jandaia/icons" jandaia/icons/*.svg
 install -Dm644 -t "$root/usr/share/applications" "data/$id.desktop"
 install -Dm644 -t "$root/usr/share/metainfo" "data/$id.metainfo.xml"
 install -Dm644 -t "$root/usr/share/icons/hicolor/scalable/apps" "data/$id.svg"
@@ -19,7 +20,7 @@ Package: jandaia
 Version: $version
 Architecture: all
 Maintainer: viniciusy-067 <157183731+viniciusy-067@users.noreply.github.com>
-Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4)
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4), librsvg2-common
 Recommends: mangohud, gamemode
 Section: utils
 Priority: optional

@@ -1,0 +1,13 @@
+#!/bin/sh
+HERE=$(dirname "$(readlink -f "$0")")
+export JANDAIA_OLD_LD="${LD_LIBRARY_PATH:-}" JANDAIA_OLD_DATA="${XDG_DATA_DIRS:-}"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$HERE/usr/share"
+export GSETTINGS_SCHEMA_DIR="$HERE/usr/share/glib-2.0/schemas"
+export GI_TYPELIB_PATH="$HERE/usr/lib/girepository-1.0"
+export GIO_MODULE_DIR="$HERE/usr/lib/gio-modules"
+export GDK_PIXBUF_MODULE_FILE=$(mktemp)
+sed "s|@HERE@|$HERE|" "$HERE/usr/lib/loaders.cache.in" > "$GDK_PIXBUF_MODULE_FILE"
+export PYTHONHOME="$HERE/usr" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
+unset PYTHONPATH
+exec "$HERE/usr/bin/python3" "$HERE/usr/app/packaging/appimage_main.py" "$@"

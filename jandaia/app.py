@@ -1,5 +1,6 @@
 """Interface GTK4/libadwaita."""
 
+import os
 import shutil
 import subprocess
 import threading
@@ -15,13 +16,30 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E4
 
 from . import APP_ID, __version__, gpu, steam  # noqa: E402
 from .catalog import APP, SETTINGS  # noqa: E402
-from .profiles import Profiles  # noqa: E402
+from .profiles import Profiles, atomic_write  # noqa: E402
 
 REPO = "https://github.com/viniciusy-067/jandaia"
 INHERIT = None
 
 
+def install_runner(home=None):
+    """Copia o jandaia-run para um lugar fixo. A pasta de um AppImage some
+    quando o app fecha, então a Steam não pode apontar para ela."""
+    if not Path("/usr/bin/python3").exists():
+        raise OSError("instale o python3 do sistema para usar os ajustes nos jogos")
+    here = Path(__file__).resolve().parent
+    base = Path(home or Path.home()) / ".local/share/jandaia"
+    for name in ("__init__.py", "catalog.py", "profiles.py", "runner.py"):
+        atomic_write(base / "jandaia" / name, (here / name).read_bytes())
+    target = base / "bin/jandaia-run"
+    atomic_write(target, (here.parent / "bin/jandaia-run").read_bytes())
+    target.chmod(0o755)
+    return str(target)
+
+
 def runner_path():
+    if os.environ.get("APPIMAGE"):
+        return install_runner()
     here = Path(__file__).resolve().parent.parent
     local = here / "bin/jandaia-run"
     return str(local) if local.exists() else shutil.which("jandaia-run") or "/usr/bin/jandaia-run"
@@ -156,20 +174,22 @@ class Graph(Gtk.DrawingArea):
         x0 = w - step * (len(self.points) - 1)
         for i, p in enumerate(self.points):
             cr.line_to(x0 + i * step, h - 2 - p / 100 * (h - 4))
-        cr.set_source_rgb(0.97, 0.72, 0.2)
+        cr.set_source_rgb(0.38, 0.71, 0.23)
         cr.set_line_width(2)
         cr.stroke()
 
 
 class Window(Adw.ApplicationWindow):
-    PAGES = (("home", "Início", "go-home-symbolic"),
-             ("drivers", "Drivers", "software-update-available-symbolic"),
-             ("graphics", "Gráficos", "applications-games-symbolic"),
-             ("performance", "Desempenho", "power-profile-performance-symbolic"),
-             ("system", "Sistema", "computer-symbolic"))
+    PAGES = (("home", "Início"), ("drivers", "Drivers"), ("graphics", "Gráficos"),
+             ("system", "Sistema"), ("settings", "Ajustes"))
+    TOOLS = (("MangoHud", "Estatísticas e limite de FPS", "mangohud", "https://github.com/flightlessmango/MangoHud"),
+             ("GameMode", "Prioridade para os jogos", "gamemoderun", "https://github.com/FeralInteractive/gamemode"),
+             ("LACT", "Overclock e ventoinhas", "lact", "https://github.com/ilya-zlobintsev/LACT"),
+             ("GPU Screen Recorder", "Gravação e replay", "gpu-screen-recorder",
+              "https://git.dec05eba.com/gpu-screen-recorder/about/"))
 
     def __init__(self, app):
-        super().__init__(application=app, title="Jandaia", default_width=1120, default_height=760)
+        super().__init__(application=app, title="Jandaia", default_width=1180, default_height=780)
         self.profiles, self.steam = Profiles(), steam.Steam()
         self.drafts = {}  # mudanças ainda não aplicadas, por jogo (None = global)
         self.games = self.steam.games()
@@ -178,30 +198,41 @@ class Window(Adw.ApplicationWindow):
         self.busy = False
 
         self.stack = Gtk.Stack(hexpand=True, vexpand=True)
-        for key, _, _ in self.PAGES:
-            self.stack.add_named(getattr(self, "page_" + key)(), key)
+        for key, title in self.PAGES:
+            page = box(spacing=0)
+            page.append(label(title, "page-head"))
+            page.append(getattr(self, "page_" + key)())
+            self.stack.add_named(page, key)
 
         self.nav = Gtk.ListBox()
-        for _, text, icon in self.PAGES:
-            line = box(False, 14)
-            line.append(Gtk.Image(icon_name=icon))
-            line.append(label(text))
-            self.nav.append(line)
+        for key, text in self.PAGES:
+            item = box(spacing=5, valign=Gtk.Align.CENTER)
+            item.append(Gtk.Image(icon_name=f"jandaia-{key}-symbolic", pixel_size=20))
+            item.append(Gtk.Label(label=text))
+            self.nav.append(item)
         self.nav.connect("row-selected", self.on_nav)
-        side = box(spacing=8, width_request=190)
-        side.add_css_class("nav")
-        side.append(label("JANDAIA", "brand", margin_start=18, margin_top=18, margin_bottom=10))
-        side.append(self.nav)
+        self.nav.add_css_class("nav")
 
         body = box(False, 0)
-        body.append(side)
+        body.append(self.nav)
         body.append(self.stack)
         view = Adw.ToolbarView(content=body)
-        view.add_top_bar(Adw.HeaderBar(title_widget=Gtk.Label(label="Painel da placa de vídeo")))
+        # Botões à direita, como no Windows, em qualquer ambiente gráfico.
+        bar = Adw.HeaderBar(show_title=False, decoration_layout=":minimize,maximize,close")
+        bar.add_css_class("titlebar-slim")
+        bar.pack_start(Gtk.Image.new_from_paintable(self.logo(16)))
+        bar.pack_start(label("Jandaia"))
+        view.add_top_bar(bar)
         self.toasts = Adw.ToastOverlay(child=view)
         self.set_content(self.toasts)
         self.connect("close-request", self.on_close)
         self.go("home")
+
+    @staticmethod
+    def logo(size):
+        here = Path(__file__).resolve().parent
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_size(str(here / "icons/jandaia.svg"), size, size)
+        return Gdk.Texture.new_for_pixbuf(pb)
 
     # ---------- navegação ----------
     def go(self, key):
@@ -210,9 +241,12 @@ class Window(Adw.ApplicationWindow):
     def on_nav(self, _list, row):
         if row is None:
             return
-        key = self.PAGES[row.get_index()][0]
-        self.stack.set_visible_child_name(key)
-        if key == "performance":
+        self.stack.set_visible_child_name(self.PAGES[row.get_index()][0])
+        self.update_monitor()
+
+    def update_monitor(self):
+        if (self.stack.get_visible_child_name() == "system"
+                and self.system_tabs.get_visible_child_name() == "performance"):
             self.start_monitor()
         else:
             self.stop_monitor()
@@ -241,44 +275,78 @@ class Window(Adw.ApplicationWindow):
             return set()
 
     # ---------- páginas ----------
-    def page(self, title):
-        b = box(spacing=18, margin=28)
-        b.append(label(title, "page-title"))
-        return b
+    @staticmethod
+    def tab_bar(stack):
+        tabs = Gtk.StackSwitcher(stack=stack, halign=Gtk.Align.START)
+        tabs.add_css_class("tabs")
+        line = box(spacing=0)
+        line.add_css_class("tabline")
+        line.append(tabs)
+        return line
 
     def page_home(self):
-        p = self.page("Início")
+        p = box(spacing=0)
         info = gpu.static_info()
-        card = box(spacing=6)
-        card.add_css_class("tile")
-        card.append(label(info.get("Model", "Nenhuma placa NVIDIA encontrada"), "banner"))
-        card.append(label(f"Driver {info.get('driver') or 'não carregado'}", "dim-label"))
-        p.append(card)
+        hero = box(False, 28, height_request=190)
+        hero.add_css_class("hero")
+        logo = Gtk.Picture(paintable=self.logo(116), can_shrink=False, valign=Gtk.Align.CENTER)
+        hero.append(logo)
+        text = box(spacing=4, valign=Gtk.Align.CENTER)
+        text.append(label("JANDAIA", "brand"))
+        text.append(label(info.get("Model", "Nenhuma placa NVIDIA encontrada"), "banner"))
+        text.append(label(f"Driver {info.get('driver') or 'não carregado'}", "dim-label"))
+        hero.append(text)
+        p.append(hero)
+
+        inner = box(spacing=12, margin=20)
         head = box(False)
-        head.append(label("Seus jogos", "heading", hexpand=True))
-        head.append(button("Configurações gráficas", lambda: self.go("graphics")))
-        p.append(head)
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8,
-                           min_children_per_line=max(1, min(4, len(self.games))),
-                           column_spacing=14, row_spacing=14, valign=Gtk.Align.START, halign=Gtk.Align.START)
-        for g in self.games:
-            item = box(spacing=8, width_request=150)
-            tex = picture(g.cover, 150, 225) if g.cover else None
-            tex = tex or (picture(g.hero, 150, 225) if g.hero else None)
-            if tex:
-                item.append(Gtk.Picture(paintable=tex, can_shrink=False))
-            else:
-                item.append(Gtk.Image(icon_name="applications-games-symbolic", pixel_size=64, height_request=225))
-            item.append(label(g.name, ellipsize=Pango.EllipsizeMode.END, max_width_chars=16))
-            b = Gtk.Button(child=item, tooltip_text=f"Ajustar {g.name}")
-            b.add_css_class("flat")
-            b.connect("clicked", lambda _b, g=g: self.open_game(g))
-            flow.append(b)
-        p.append(flow if self.games else label("Nenhum jogo da Steam encontrado.", "dim-label"))
+        head.append(label("Biblioteca", "section", hexpand=True))
+        head.append(button("Ver tudo", lambda: self.go("graphics"), "flat", "caps"))
+        inner.append(head)
+        if self.games:
+            grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
+            recent = self.games[:8]
+            for i in range(max(4, len(recent))):
+                cell = self.game_card(recent[i]) if i < len(recent) else Gtk.Box()
+                grid.attach(cell, i % 4, i // 4, 1, 1)
+            inner.append(grid)
+        else:
+            inner.append(label("Nenhum jogo da Steam encontrado.", "dim-label"))
+
+        inner.append(label("Descobrir", "section", margin_top=14))
+        grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
+        for i, (name, what, program, url) in enumerate(self.TOOLS):
+            card = box(spacing=2)
+            card.add_css_class("card-flat")
+            card.add_css_class("tool")
+            card.append(label(name, "heading", ellipsize=Pango.EllipsizeMode.END))
+            card.append(label(what, "dim-label", ellipsize=Pango.EllipsizeMode.END))
+            foot = box(False, margin_top=26)
+            foot.append(label("Instalado" if shutil.which(program) else "", "ok", hexpand=True))
+            foot.append(button("Conhecer", lambda url=url: Gio.AppInfo.launch_default_for_uri(url),
+                               "suggested-action", "caps"))
+            card.append(foot)
+            grid.attach(card, i, 0, 1, 1)
+        inner.append(grid)
+        p.append(inner)
         return scrolled(p)
 
+    def game_card(self, g):
+        item = box(spacing=0)
+        art = g.header or g.cover
+        tex = picture(art, 460, 215) if art else None
+        if tex:
+            item.append(Gtk.Picture(paintable=tex, content_fit=Gtk.ContentFit.COVER, height_request=118))
+        else:
+            item.append(Gtk.Image(icon_name="jandaia-game-symbolic", pixel_size=48, height_request=118))
+        item.append(label(g.name, "caption-bar", ellipsize=Pango.EllipsizeMode.END, max_width_chars=10))
+        b = Gtk.Button(child=item, tooltip_text=f"Ajustar {g.name}")
+        b.add_css_class("card-flat")
+        b.connect("clicked", lambda *_: self.open_game(g))
+        return b
+
     def page_drivers(self):
-        p = self.page("Drivers")
+        p = box(spacing=18, margin=20)
         group = Adw.PreferencesGroup()
         self.driver_row = Adw.ActionRow(title="Driver instalado", subtitle="Verificando…")
         self.update_row = Adw.ActionRow(title="Atualização", subtitle="Verificando…")
@@ -290,7 +358,7 @@ class Window(Adw.ApplicationWindow):
                        "dim-label", wrap=True))
         if shutil.which("software-properties-gtk"):
             b = button("Abrir Drivers adicionais", lambda: subprocess.Popen(
-                ["software-properties-gtk", "--open-tab=4"], start_new_session=True), "suggested-action")
+                ["software-properties-gtk", "--open-tab=4"], start_new_session=True), "suggested-action", "caps")
             b.set_halign(Gtk.Align.START)
             p.append(b)
 
@@ -311,17 +379,14 @@ class Window(Adw.ApplicationWindow):
 
     def page_graphics(self):
         outer = box(spacing=0)
-        head = box(False, 24, margin_top=24, margin_start=28, margin_end=28)
-        head.append(label("Gráficos", "page-title", hexpand=True))
-        self.tabs = Gtk.Stack(vexpand=True, margin_top=16)
-        head.append(Gtk.StackSwitcher(stack=self.tabs))
-        outer.append(head)
+        self.tabs = Gtk.Stack(vexpand=True)
+        outer.append(self.tab_bar(self.tabs))
 
-        split = box(False, 0)
-        left = box(spacing=8, width_request=270)
-        left.add_css_class("games")
-        self.search = Gtk.SearchEntry(placeholder_text="Procurar jogo", margin_top=10,
-                                      margin_start=10, margin_end=10)
+        split = box(False, 16, margin_start=20, margin_top=14)
+        left = box(spacing=8, width_request=290)
+        n = len(self.games)
+        left.append(label(f"{n} programa" + ("" if n == 1 else "s"), "section", margin_top=8, margin_start=8))
+        self.search = Gtk.SearchEntry(placeholder_text="Procurar")
         self.search.connect("search-changed", lambda *_: self.game_list.invalidate_filter())
         left.append(self.search)
         self.game_list = Gtk.ListBox()
@@ -330,9 +395,9 @@ class Window(Adw.ApplicationWindow):
             lambda r: self.search.get_text().casefold() in self.games[r.get_index()].name.casefold())
         for g in self.games:
             line = box(False, 12)
-            tex = picture(g.cover or g.hero, 32, 44) if g.cover or g.hero else None
+            tex = self.thumb(g)
             line.append(Gtk.Picture(paintable=tex, can_shrink=False) if tex else
-                        Gtk.Image(icon_name="applications-games-symbolic", pixel_size=32))
+                        Gtk.Image(icon_name="jandaia-game-symbolic", pixel_size=40))
             line.append(label(g.name, ellipsize=Pango.EllipsizeMode.END))
             self.game_list.append(line)
         self.game_list.connect("row-selected", self.on_game)
@@ -341,22 +406,22 @@ class Window(Adw.ApplicationWindow):
         left.append(names)
         left.set_hexpand(False)
         split.append(left)
-        self.program = box(margin=22, spacing=18)
+        self.program = box(spacing=16, margin_end=20, margin_bottom=20)
         self.program.append(label("Escolha um jogo na lista." if self.games
                                   else "Nenhum jogo da Steam encontrado.", "dim-label"))
         split.append(scrolled(self.program))
         self.tabs.add_titled(split, "program", "Configurações de programa")
 
-        self.global_box = box(margin=28)
+        self.global_box = box(margin=20)
         self.tabs.add_titled(scrolled(self.global_box), "global", "Configurações globais")
         outer.append(self.tabs)
 
         bar = box(False, 10)
         bar.add_css_class("actionbar")
         self.status = label("", "dim-label", hexpand=True, ellipsize=Pango.EllipsizeMode.END)
-        self.restore_btn = button("Restaurar", lambda: self.form and self.form.restore())
-        self.cancel_btn = button("Cancelar", self.cancel)
-        self.apply_btn = button("Aplicar", self.apply, "suggested-action")
+        self.restore_btn = button("Restaurar", lambda: self.form and self.form.restore(), "caps")
+        self.cancel_btn = button("Cancelar", self.cancel, "caps")
+        self.apply_btn = button("Aplicar", self.apply, "suggested-action", "caps")
         for w in (self.status, self.restore_btn, self.cancel_btn, self.apply_btn):
             bar.append(w)
         outer.append(bar)
@@ -364,8 +429,13 @@ class Window(Adw.ApplicationWindow):
         self.refresh_actions()
         return outer
 
+    @staticmethod
+    def thumb(g):
+        art = g.cover or g.header
+        return picture(art, 40, 40) if art else None
+
     def page_performance(self):
-        p = self.page("Desempenho")
+        p = box(spacing=16, margin=20)
         self.perf_status = label("", "dim-label")
         p.append(self.perf_status)
         grid = Gtk.Grid(column_spacing=14, row_spacing=14, column_homogeneous=True)
@@ -389,24 +459,51 @@ class Window(Adw.ApplicationWindow):
         return scrolled(p)
 
     def page_system(self):
-        p = self.page("Sistema")
-        info, group = gpu.static_info(), Adw.PreferencesGroup(title="Informações")
-        rows = (("Placa", info.get("Model")), ("Driver", info.get("driver")),
-                ("Video BIOS", info.get("Video BIOS")), ("Barramento", info.get("Bus Location")),
-                ("Sistema", GLib.get_os_info("PRETTY_NAME")),
-                ("Sessão gráfica", (GLib.getenv("XDG_SESSION_TYPE") or "").capitalize()))
-        for title, value in rows:
-            group.add(Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value or "Não informado"),
-                                    subtitle_selectable=True))
-        p.append(group)
-        group = Adw.PreferencesGroup(title="Jandaia")
+        self.system_tabs = Gtk.Stack(vexpand=True)
+        self.system_tabs.add_titled(self.page_computer(), "computer", "Meu computador")
+        self.system_tabs.add_titled(self.page_performance(), "performance", "Desempenho")
+        self.system_tabs.connect("notify::visible-child-name", lambda *_: self.update_monitor())
+        outer = box(spacing=0)
+        outer.append(self.tab_bar(self.system_tabs))
+        outer.append(self.system_tabs)
+        return outer
+
+    def page_computer(self):
+        p, info = box(spacing=16, margin=20), gpu.static_info()
+        tables = (
+            ("Informações do sistema",
+             (("Sistema operacional", GLib.get_os_info("PRETTY_NAME")),
+              ("Ambiente gráfico", GLib.getenv("XDG_CURRENT_DESKTOP")),
+              ("Sessão gráfica", (GLib.getenv("XDG_SESSION_TYPE") or "").capitalize()))),
+            ("Informações da placa de vídeo",
+             (("Placa", info.get("Model")), ("Versão do driver", info.get("driver")),
+              ("Versão da BIOS de vídeo", info.get("Video BIOS")), ("Tipo de barramento", info.get("Bus Type")),
+              ("Endereço no barramento", info.get("Bus Location")))))
+        for title, rows in tables:
+            table = box(spacing=0)
+            table.add_css_class("table")
+            for i, (name, value) in enumerate(((title, ""),) + rows):
+                line = box(False, 0)
+                line.add_css_class("table-row" if i else "table-head")
+                line.append(label(name, width_request=300))
+                if i:
+                    line.append(label(value or "Não informado", selectable=True, hexpand=True, wrap=True))
+                table.append(line)
+            p.append(table)
+        return scrolled(p)
+
+    def page_settings(self):
+        p = box(spacing=18, margin=20)
+        group = Adw.PreferencesGroup(title="Steam")
         row = Adw.ActionRow(title="Remover o Jandaia de todos os jogos",
                             subtitle="Devolve as opções de inicialização da Steam. Faça isto antes de desinstalar.")
-        row.add_suffix(button("Remover", self.unlink_all, "destructive-action"))
+        row.add_suffix(button("Remover", self.unlink_all, "caps"))
         group.add(row)
-        row = Adw.ActionRow(title=f"Versão {__version__}",
+        p.append(group)
+        group = Adw.PreferencesGroup(title="Sobre")
+        row = Adw.ActionRow(title=f"Jandaia {__version__}",
                             subtitle="Projeto livre da comunidade, sem vínculo com a NVIDIA.")
-        row.add_suffix(button("Código no GitHub", lambda: Gio.AppInfo.launch_default_for_uri(REPO)))
+        row.add_suffix(button("Código no GitHub", lambda: Gio.AppInfo.launch_default_for_uri(REPO), "caps"))
         group.add(row)
         p.append(group)
         return scrolled(p)
@@ -439,9 +536,13 @@ class Window(Adw.ApplicationWindow):
             g = self.current
             self.clear(self.program)
             head = box(False)
-            head.append(label(g.name, "banner", hexpand=True, ellipsize=Pango.EllipsizeMode.END))
+            head.add_css_class("program-head")
+            tex = self.thumb(g)
+            if tex:
+                head.append(Gtk.Picture(paintable=tex, can_shrink=False, valign=Gtk.Align.CENTER))
+            head.append(label(g.name, "section", hexpand=True, ellipsize=Pango.EllipsizeMode.END))
             head.append(button("Jogar", lambda: Gio.AppInfo.launch_default_for_uri(
-                f"steam://rungameid/{g.appid}")))
+                f"steam://rungameid/{g.appid}"), "suggested-action", "caps"))
             self.program.append(head)
             self.form = SettingsForm(self, g.appid)
             self.program.append(self.form)
@@ -462,6 +563,7 @@ class Window(Adw.ApplicationWindow):
     def apply(self):
         form = self.form
         try:
+            runner = runner_path()
             form.store()
         except OSError as e:
             self.toast(f"Não foi possível salvar: {e}")
@@ -472,7 +574,7 @@ class Window(Adw.ApplicationWindow):
         if not pending:
             self.toast("Aplicado. Vale na próxima vez que o jogo abrir.")
             return
-        self.edit_steam(pending, lambda o: steam.link(o, runner_path()),
+        self.edit_steam(pending, lambda o: steam.link(o, runner),
                         "Aplicado. Vale na próxima vez que o jogo abrir.")
 
     def unlink_all(self):
@@ -580,6 +682,8 @@ class App(Adw.Application):
         css.load_from_path(str(Path(__file__).with_name("style.css")))
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
+            str(Path(__file__).resolve().parent / "icons"))
         Gtk.Window.set_default_icon_name(APP_ID)
 
     def do_activate(self):

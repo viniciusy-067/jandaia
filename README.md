@@ -4,6 +4,8 @@ Painel nativo para placas NVIDIA no Linux, com uma organização familiar para q
 
 *[English below](#english)*
 
+![Tela inicial](docs/inicio.png)
+
 ![Tela de ajustes por jogo](docs/graficos.png)
 
 > Projeto da comunidade, **sem vínculo com a NVIDIA**. NVIDIA, GeForce, DLSS e G-SYNC são marcas da NVIDIA Corporation.
@@ -30,18 +32,38 @@ Limitações conhecidas:
 
 ## Instalar
 
-Ubuntu 24.04, Zorin OS 18, Debian 13 e derivados:
+### Ubuntu 24.04, Zorin OS 18, Mint 22, Debian 13 e derivados
+
+```sh
+curl -fLO https://github.com/viniciusy-067/jandaia/releases/latest/download/jandaia.deb
+sudo apt install ./jandaia.deb
+```
+
+### Outras distribuições (AppImage)
+
+Precisa de um sistema de 2024 ou mais novo (glibc 2.39).
+
+```sh
+curl -fLO https://github.com/viniciusy-067/jandaia/releases/latest/download/Jandaia-x86_64.AppImage
+chmod +x Jandaia-x86_64.AppImage
+./Jandaia-x86_64.AppImage
+```
+
+Prefere não usar o terminal? Baixe pela [página de versões](https://github.com/viniciusy-067/jandaia/releases/latest).
+
+O MangoHud e o GameMode são opcionais, mas alguns ajustes dependem deles.
+
+**Antes de desinstalar**, use *Ajustes > Remover o Jandaia de todos os jogos*. Sem isso, a Steam continuará chamando um programa que não existe mais.
+
+### Montar a partir do código
 
 ```sh
 git clone https://github.com/viniciusy-067/jandaia
 cd jandaia
-./build-deb.sh
-sudo apt install ./dist/jandaia_*_all.deb
+./bin/jandaia          # abrir sem instalar
+./build-deb.sh         # gera o .deb
+./build-appimage.sh    # gera o AppImage (precisa do Docker)
 ```
-
-Para testar sem instalar: `./bin/jandaia`. É preciso ter GTK 4, libadwaita 1.4 ou mais novo e PyGObject. O MangoHud e o GameMode são opcionais.
-
-**Antes de desinstalar**, use *Sistema > Remover o Jandaia de todos os jogos*. Sem isso, a Steam continuará chamando um programa que não existe mais.
 
 ## Como funciona
 

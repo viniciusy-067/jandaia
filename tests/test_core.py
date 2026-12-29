@@ -159,6 +159,22 @@ class Runner(unittest.TestCase):
             self.assertIn("HOME", self.run_it(bad))
 
 
+class FixedRunner(unittest.TestCase):
+    def test_copy_runs_alone(self):
+        try:
+            from jandaia.app import install_runner
+        except (ImportError, ValueError):
+            self.skipTest("GTK 4 não disponível")
+        with tempfile.TemporaryDirectory() as d:
+            for _ in range(2):  # instalar por cima também precisa funcionar
+                path = install_runner(d)
+            Path(d, "jandaia").mkdir()
+            Path(d, "jandaia/profiles.json").write_text('{"global": {"threaded": "on"}}')
+            r = subprocess.run([path, "env"], env={"PATH": os.environ["PATH"], "XDG_CONFIG_HOME": d},
+                               capture_output=True, text=True)
+            self.assertIn("__GL_THREADED_OPTIMIZATIONS=1", r.stdout)
+
+
 class Storage(unittest.TestCase):
     def test_roundtrip(self):
         with tempfile.TemporaryDirectory() as d:
