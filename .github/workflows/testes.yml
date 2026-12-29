@@ -1,0 +1,73 @@
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codigo:
+    name: Código, interface e .deb
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Montar e instalar o .deb
+        run: |
+          ./build-deb.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ./dist/jandaia_*_all.deb xvfb xauth desktop-file-utils appstream
+      - name: Testes do código
+        run: /usr/bin/python3 -m unittest discover -s tests -v
+      - name: Teste da interface
+        run: GSK_RENDERER=cairo xvfb-run -a /usr/bin/python3 tests/ui_check.py
+      - name: Lançador instalado e arquivos do menu
+        run: |
+          jandaia-run echo ok
+          desktop-file-validate data/*.desktop
+          appstreamcli validate --no-net data/*.metainfo.xml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: dist/*.deb
+
+  appimage:
+    name: Montar AppImage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build-appimage.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/*.AppImage
+
+  distribuicoes:
+    name: AppImage no ${{ matrix.nome }}
+    needs: appimage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nome: Debian 13, imagem: "debian:13"}
+          - {nome: Fedora, imagem: "fedora:latest"}
+          - {nome: Arch, imagem: "archlinux:latest"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: appimage
+          path: dist
+      - run: |
+          chmod +x dist/*.AppImage
+          docker run --rm -v "$PWD:/src:ro" -w /src ${{ matrix.imagem }} sh tests/appimage_check.sh dist/Jandaia-x86_64.AppImage
