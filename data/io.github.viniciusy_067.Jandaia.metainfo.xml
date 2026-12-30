@@ -8,11 +8,86 @@
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="io.github.viniciusy_067"><name>viniciusy-067</name></developer>
   <description>
-    <p>Jandaia is a native Linux panel for NVIDIA cards, organized in a way that feels familiar to people coming from Windows. It is a community project and is not affiliated with NVIDIA.</p>
+    <p>Jandaia is a native Linux panel for NVIDIA cards, organized in a way that feels familiar to people coming from Windows.</p>
+    <p xml:lang="pt-BR">O Jandaia é um painel nativo do Linux para placas NVIDIA, com uma organização familiar para quem vem do Windows.</p>
+    <ul>
+      <li>Global and per-game settings for Steam games: DLSS, frame rate limit, vertical sync and on-screen statistics</li>
+      <li xml:lang="pt-BR">Ajustes globais e por jogo da Steam: DLSS, limite de FPS, sincronização vertical e estatísticas na tela</li>
+      <li>Live usage, temperature, memory, clocks and power draw</li>
+      <li xml:lang="pt-BR">Uso, temperatura, memória, clocks e consumo ao vivo</li>
+      <li>Driver version, available updates and health check</li>
+      <li xml:lang="pt-BR">Versão do driver, atualizações disponíveis e verificação de saúde</li>
+      <li>Driver installation and rollback on Ubuntu-based systems, with the deb package</li>
+      <li xml:lang="pt-BR">Instalação e volta do driver em sistemas baseados no Ubuntu, com o pacote deb</li>
+    </ul>
+    <p>The interface is in Brazilian Portuguese. This is a community project and is not affiliated with NVIDIA.</p>
+    <p xml:lang="pt-BR">Projeto da comunidade, sem vínculo com a NVIDIA.</p>
   </description>
   <launchable type="desktop-id">io.github.viniciusy_067.Jandaia.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Home screen</caption>
+      <caption xml:lang="pt-BR">Tela inicial</caption>
+      <image type="source" width="1180" height="780">https://raw.githubusercontent.com/viniciusy-067/jandaia/main/docs/inicio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Per-game settings</caption>
+      <caption xml:lang="pt-BR">Ajustes por jogo</caption>
+      <image type="source" width="1180" height="780">https://raw.githubusercontent.com/viniciusy-067/jandaia/main/docs/graficos.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Live performance</caption>
+      <caption xml:lang="pt-BR">Desempenho ao vivo</caption>
+      <image type="source" width="1180" height="780">https://raw.githubusercontent.com/viniciusy-067/jandaia/main/docs/desempenho.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/viniciusy-067/jandaia</url>
   <url type="bugtracker">https://github.com/viniciusy-067/jandaia/issues</url>
+  <url type="vcs-browser">https://github.com/viniciusy-067/jandaia</url>
+  <url type="contribute">https://github.com/viniciusy-067/jandaia/blob/main/CONTRIBUTING.md</url>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.5.0" date="2026-12-29"/><release version="0.4.0" date="2026-12-29"/><release version="0.3.0" date="2026-12-29"/><release version="0.2.0" date="2026-12-29"/><release version="0.1.1" date="2026-12-29"/><release version="0.1.0" date="2026-12-29"/></releases>
+  <releases>
+    <release version="0.5.0" date="2026-12-29">
+      <url>https://github.com/viniciusy-067/jandaia/releases/tag/v0.5.0</url>
+      <description>
+        <p>Install and update the driver, or go back to the previous one, on Ubuntu-based systems.</p>
+        <p xml:lang="pt-BR">Instalar e atualizar o driver, ou voltar ao anterior, em sistemas baseados no Ubuntu.</p>
+      </description>
+    </release>
+    <release version="0.4.0" date="2026-12-29">
+      <url>https://github.com/viniciusy-067/jandaia/releases/tag/v0.4.0</url>
+      <description>
+        <p>Tray icon, start with the system and driver health check.</p>
+        <p xml:lang="pt-BR">Ícone na barra, início com o sistema e saúde do driver.</p>
+      </description>
+    </release>
+    <release version="0.3.0" date="2026-12-29">
+      <url>https://github.com/viniciusy-067/jandaia/releases/tag/v0.3.0</url>
+      <description>
+        <p>List of driver versions for your card and update check.</p>
+        <p xml:lang="pt-BR">Lista das versões do driver para a sua placa e busca de atualizações.</p>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-12-29">
+      <url>https://github.com/viniciusy-067/jandaia/releases/tag/v0.2.0</url>
+      <description>
+        <p>New version notice inside the app, with one-click update.</p>
+        <p xml:lang="pt-BR">Aviso de versão nova dentro do app, com atualização em um clique.</p>
+      </description>
+    </release>
+    <release version="0.1.1" date="2026-12-29">
+      <url>https://github.com/viniciusy-067/jandaia/releases/tag/v0.1.1</url>
+      <description>
+        <p>Removing Jandaia no longer prevents games from opening.</p>
+        <p xml:lang="pt-BR">Desinstalar o Jandaia não impede mais os jogos de abrir.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-29">
+      <url>https://github.com/viniciusy-067/jandaia/releases/tag/v0.1.0</url>
+      <description>
+        <p>First version.</p>
+        <p xml:lang="pt-BR">Primeira versão.</p>
+      </description>
+    </release>
+  </releases>
 </component>

@@ -10,15 +10,16 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 - Escolha da cor de destaque em Ajustes: laranja, amarelo ou azul.
 - A página do jogo mostra com qual Proton ele abre, ou se é nativo do Linux, e avisa quando um ajuste não funciona nele.
 - Os ajustes de DLSS se adaptam ao Proton de cada jogo, incluindo Proton-GE, Proton-CachyOS e outros.
+- Imagens, descrição completa e novidades de cada versão nas lojas de aplicativos, também dentro do AppImage.
+
+### Mudado
+
+- O verde deu lugar às cores próprias do Jandaia, com o laranja do bico da ave como padrão. A organização das telas é a mesma.
 
 ### Corrigido
 
 - O limite de FPS sem o MangoHud não funcionava: o DXVK atual não lê mais a variável usada.
 - "Substituição do DLSS: versão" agora também pede ao jogo que use a versão baixada, e não a que veio com ele.
-
-### Mudado
-
-- O verde deu lugar às cores próprias do Jandaia, com o laranja do bico da ave como padrão. A organização das telas é a mesma.
 
 ## [0.5.0] - 2026-12-29
 
