@@ -55,8 +55,10 @@ cp -r /src/jandaia /src/bin /src/packaging /src/LICENSE $A/usr/app/
 find $A/usr/app -name __pycache__ -prune -exec rm -rf {} +
 install -m755 /src/packaging/AppRun $A/AppRun
 cp /src/data/$id.desktop /src/data/$id.svg $A/
+ln -s $id.svg $A/.DirIcon
 install -Dm644 -t $A/usr/share/icons/hicolor/scalable/apps /src/data/$id.svg
 install -Dm644 -t $A/usr/share/applications /src/data/$id.desktop
+install -Dm644 /src/data/$id.metainfo.xml $A/usr/share/metainfo/$id.appdata.xml
 
 cd /tmp
 curl -fsSLo appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
