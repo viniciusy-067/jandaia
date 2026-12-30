@@ -4,6 +4,10 @@ Segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o [version
 
 ## [Não lançado]
 
+## [0.6.0] - 2026-12-29
+
+**Os ajustes por Proton ainda não foram testados em jogos.** O que cada Proton aceita veio da leitura dos arquivos e da documentação dele. Conte como foi no seu jogo, dando certo ou errado: https://github.com/viniciusy-067/jandaia/issues/1
+
 ### Adicionado
 
 - Página Drivers no Debian, Fedora, Arch, openSUSE e derivados: mostra a versão instalada e a disponível, avisa de atualização e indica o comando do sistema e o guia oficial. A instalação pelo app continua só nos sistemas baseados no Ubuntu.
