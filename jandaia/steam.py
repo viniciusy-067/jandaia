@@ -1,11 +1,13 @@
 """Leitura da biblioteca da Steam e ligação dos jogos ao jandaia-run."""
 
+import os
 import re
 import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import runners
 from .profiles import atomic_write
 
 ID64_BASE = 76561197960265728
@@ -169,6 +171,82 @@ class Steam:
     def _art(self, appid, name):
         folder = self.root / "appcache/librarycache" / appid
         return next(iter(sorted(folder.rglob(name))), None) if folder.is_dir() else None
+
+    # ---------- runners ----------
+    def _tools(self):
+        """{nome interno: (nome, pasta)} dos runners instalados."""
+        found = {}
+        for lib in self.libraries():
+            for folder in sorted((lib / "steamapps/common").glob("Proton*")):
+                if not (folder / "proton").is_file():
+                    continue
+                m = re.search(r"(\d+)\.(\d+)", folder.name)
+                if m:  # "Proton 11.0" é proton_11, e "Proton 6.3" é proton_63
+                    names = [f"proton_{m[1]}{m[2]}", f"proton_{m[1]}"]
+                else:  # "Proton - Experimental" é proton_experimental
+                    names = ["proton_" + folder.name.split()[-1].lower()]
+                for name in names:
+                    found.setdefault(name, (folder.name, folder))
+        extra = os.environ.get("STEAM_EXTRA_COMPAT_TOOLS_PATHS", "").split(":")
+        for base in [self.root / "compatibilitytools.d", Path("/usr/share/steam/compatibilitytools.d"),
+                     *(Path(p) for p in extra if p)]:
+            for vdf in sorted(base.glob("*/compatibilitytool.vdf")):
+                try:
+                    items = list(walk(vdf.read_text("utf-8", "replace")))
+                except (OSError, SteamError):
+                    continue
+                for p, v, _ in items:
+                    if len(p) == 3 and v is None and p[1].lower() == "compat_tools":
+                        data = {q[-1].lower(): w for q, w, _ in items if q[:3] == p and w is not None}
+                        found[p[2]] = (data.get("display_name") or p[2],
+                                       vdf.parent / data.get("install_path", "."))
+        return found
+
+    def _chosen_tools(self):
+        """{appid: nome interno} escolhido na Steam; "0" vale para os demais."""
+        try:
+            text = (self.root / "config/config.vdf").read_text("utf-8", "replace")
+            return {p[-2]: v for p, v, _ in walk(text)
+                    if v and len(p) > 2 and p[-3].lower() == "compattoolmapping" and p[-1].lower() == "name"}
+        except (OSError, SteamError):
+            return {}
+
+    def _last_proton(self, game):
+        """Pasta do Proton usado da última vez, anotada por ele mesmo."""
+        library = game.path.parent.parent
+        try:
+            text = (library / "compatdata" / game.appid / "config_info").read_text("utf-8", "replace")
+        except OSError:
+            return None
+        for line in text.splitlines():
+            m = re.match(r"(/.+?)/(?:files|dist)/", line)
+            if m and Path(m[1], "proton").is_file():
+                return Path(m[1])
+        return None
+
+    def runner(self, game):
+        """Runner com que a Steam deve abrir o jogo. Na dúvida, Runner()."""
+        chosen, tools = self._chosen_tools(), self._tools()
+
+        def tool(name):
+            if name in tools:
+                title, folder = tools[name]
+                if (folder / "proton").is_file():
+                    return runners.proton(folder, title)
+                return runners.Runner(name=title)
+            return runners.Runner(name=name)
+        if game.appid in chosen:
+            return tool(chosen[game.appid])
+        systems = runners.platforms(game.path)
+        if systems == {"linux"}:
+            return runners.Runner(runners.NATIVE)
+        if "linux" not in systems:
+            last = self._last_proton(game)
+            if last:
+                return runners.proton(last)
+            if systems and "0" in chosen:
+                return tool(chosen["0"])
+        return runners.Runner()
 
     def running(self):
         for comm in Path("/proc").glob("[0-9]*/comm"):

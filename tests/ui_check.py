@@ -41,6 +41,10 @@ for appid, name in (("10", "Corrida Serrana"), ("20", "Estrada Longa"), ("30", "
     (root / f"steamapps/appmanifest_{appid}.acf").write_text(
         f'"AppState"\n{{\n"appid" "{appid}"\n"name" "{name}"\n"installdir" "x"\n}}')
 
+game = root / "steamapps/common/x/jogo"  # nativo do Linux
+game.parent.mkdir(parents=True)
+game.write_bytes(b"\x7fELF")
+
 # Sem internet: a versão nova e a instalação são de mentira.
 U.check = lambda force=False: "9.9.9"
 U.notes = lambda version: "• novidade"
@@ -91,6 +95,13 @@ class Check(A.App):
 
         def pick():
             w.open_game(w.games[1])
+            assert w.runner_label.get_text() == "Nativo do Linux, sem Proton", w.runner_label.get_text()
+            mode, _ = w.form.rows["dlss_mode"]
+            before = mode.get_subtitle()
+            choose("dlss_mode", "quality")
+            assert "nativo do Linux" in mode.get_subtitle() and mode.has_css_class("unsupported")
+            choose("dlss_mode", None)
+            assert mode.get_subtitle() == before and not mode.has_css_class("unsupported")
             choose("fps_limit", "60")
             choose("dlss_preset", "latest")
 

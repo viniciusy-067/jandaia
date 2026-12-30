@@ -6,6 +6,9 @@ em build_launch(). A interface é montada a partir desta lista.
 
 from dataclasses import dataclass
 
+from . import runners
+from .runners import Runner
+
 APP = "app"  # o próprio jogo decide
 
 NVAPI = "DXVK_NVAPI_DRS_"
@@ -94,13 +97,48 @@ def clean(values):
             if k in BY_KEY and isinstance(v, str) and v in dict(BY_KEY[k].options)}
 
 
-def build_launch(values, has_program=lambda name: True):
-    """Devolve (variáveis de ambiente, comandos que envolvem o jogo)."""
+def problems(values, runner, has_program=lambda name: True, driver_updater=False):
+    """{ajuste: aviso} do que foi escolhido e não funciona neste runner."""
+    v = {k: x for k, x in clean(values).items() if x != APP}
+    out = {}
+    if runner.kind == runners.NATIVE:
+        for key in ("dlss_dll", "dlss_mode", "dlss_preset"):
+            out[key] = "Não funciona neste jogo: ele é nativo do Linux, e este ajuste precisa do Proton."
+        if not has_program("mangohud"):
+            out["fps_limit"] = "Sem o MangoHud, não funciona em jogos nativos do Linux."
+    elif runner.kind == runners.PROTON:
+        if runner.lacks(runners.DRS):
+            for key in ("dlss_mode", "dlss_preset"):
+                out[key] = f"Não funciona no {runner.name}: escolha um Proton mais novo na Steam."
+        if runner.lacks(runners.INDICATOR):
+            out["dlss_indicator"] = f"Pode não funcionar no {runner.name}: escolha um Proton mais novo na Steam."
+        if driver_updater and runner.lacks(runners.UPDATER) and runner.lacks(runners.DLSS_UPGRADE):
+            out["dlss_dll"] = (f"Pode não funcionar no {runner.name} com este driver. "
+                               "Use o Proton Experimental ou o Proton-GE.")
+    return {k: text for k, text in out.items() if k in v}
+
+
+def build_launch(values, has_program=lambda name: True, runner=Runner(), driver_updater=False):
+    """Devolve (variáveis de ambiente, comandos que envolvem o jogo).
+
+    Com o runner desconhecido, aplica tudo: uma variável a mais não atrapalha.
+    """
     v = {k: x for k, x in clean(values).items() if x != APP}
     env, wrap, hud = {}, [], []
 
+    if runner.kind == runners.NATIVE:
+        for key in ("dlss_dll", "dlss_mode", "dlss_preset"):
+            v.pop(key, None)
     if v.get("dlss_dll") == "latest":
-        env["PROTON_ENABLE_NGX_UPDATER"] = "1"
+        has = runner.features or ()
+        if runners.DLSS_UPGRADE in has and not (driver_updater and runners.UPDATER in has):
+            env["PROTON_DLSS_UPGRADE"] = "1"
+        else:
+            env["PROTON_ENABLE_NGX_UPDATER"] = "1"
+            if runners.DRS in has:
+                # Sem isto, o driver baixa a versão nova, mas o jogo segue com a dele.
+                for part in ("SR", "RR", "FG"):
+                    env[f"{NVAPI}NGX_DLSS_{part}_OVERRIDE"] = "on"
     if "dlss_mode" in v or "dlss_preset" in v:
         env[NVAPI + "NGX_DLSS_SR_OVERRIDE"] = "on"
     if "dlss_mode" in v:
@@ -158,7 +196,12 @@ def build_launch(values, has_program=lambda name: True):
         env["MANGOHUD_CONFIG"] = ",".join(hud)
         wrap.append("mangohud")
     elif "fps_limit" in v:
-        env["DXVK_FRAME_RATE"] = v["fps_limit"]  # alternativa sem MangoHud
+        # Alternativa sem MangoHud, só para jogos do Windows. O DXVK atual não lê
+        # mais DXVK_FRAME_RATE; o VKD3D-Proton cuida do DirectX 12.
+        if runner.kind != runners.NATIVE:
+            rate = v["fps_limit"]
+            env["DXVK_CONFIG"] = f"dxgi.maxFrameRate={rate};d3d9.maxFrameRate={rate}"
+            env["DXVK_FRAME_RATE"] = env["VKD3D_FRAME_RATE"] = rate
 
     if v.get("gamemode") == "on" and has_program("gamemoderun"):
         wrap.insert(0, "gamemoderun")

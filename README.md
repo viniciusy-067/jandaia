@@ -88,12 +88,12 @@ Ao fechar a janela, você escolhe se o app continua na barra, perto do relógio.
 
 | Ajuste | Opções | Onde vale | Como é aplicado |
 |---|---|---|---|
-| Substituição do DLSS: versão | Mais recente | Proton | `PROTON_ENABLE_NGX_UPDATER` |
+| Substituição do DLSS: versão | Mais recente | Proton | `PROTON_ENABLE_NGX_UPDATER` ou `PROTON_DLSS_UPGRADE`, conforme o Proton |
 | Substituição do DLSS: modo de super resolução | DLAA, Qualidade, Equilibrado, Desempenho, Ultradesempenho | Proton | DXVK-NVAPI |
 | Substituição do DLSS: predefinição do modelo | Recomendada, M, L, K, J, F, E | Proton | DXVK-NVAPI |
 | Indicador do DLSS na tela | Mostrar, Ocultar | Proton e nativos | DXVK-NVAPI, `__NGX_SHOW_INDICATOR` |
 | Smooth Motion | Ativado | Depende da placa | `NVPRESENT_ENABLE_SMOOTH_MOTION` |
-| Taxa máxima de quadros | 30 FPS a 240 FPS | Vulkan e OpenGL | MangoHud (sem ele, `DXVK_FRAME_RATE`) |
+| Taxa máxima de quadros | 30 FPS a 240 FPS | Vulkan e OpenGL | MangoHud (sem ele, o limite do DXVK e do VKD3D-Proton) |
 | Sincronização vertical | Ativada, Desativada, Rápida, Adaptável | Vulkan e OpenGL | MangoHud |
 | G-SYNC / taxa variável (OpenGL) | Permitir, Bloquear | OpenGL | `__GL_GSYNC_ALLOWED`, `__GL_VRR_ALLOWED` |
 | Filtragem anisotrópica | 2x, 4x, 8x, 16x | Vulkan e OpenGL | MangoHud |
@@ -105,6 +105,23 @@ Ao fechar a janela, você escolhe se o app continua na barra, perto do relógio.
 | Estatísticas na tela | Só FPS, Completa, Desativada | Vulkan e OpenGL | MangoHud |
 
 Todos começam em **Controlado pelo aplicativo**, que não altera nada.
+
+### Ajustes por runner
+
+O runner é o que abre o jogo: o Proton, o Proton-GE ou nenhum, nos jogos nativos do Linux. A página do jogo mostra qual ele usa e avisa quando um ajuste escolhido não funciona nele.
+
+| Ajuste | Proton Experimental | Proton 11.0 | Proton-GE 11 | UMU-Proton 11 | Nativo do Linux |
+|---|---|---|---|---|---|
+| DLSS: versão, driver 620 | Sim | Pode não funcionar | Sim | Pode não funcionar | Não |
+| DLSS: versão, driver anterior ao 620 | Sim | Sim | Sim, baixado pelo Proton-GE | Sim | Não |
+| DLSS: modo e predefinição | Sim | Sim | Sim | Sim | Não |
+| Indicador do DLSS | Sim | Sim | Sim | Sim | Sim |
+| Limite de FPS sem o MangoHud | Sim | Sim | Sim | Sim | Não |
+| Demais ajustes | Sim | Sim | Sim | Sim | Sim |
+
+A tabela vem da leitura dos arquivos do Proton Experimental de 21/12/2026, Proton 11.0-3, GE-Proton11-20 e UMU-Proton 11.0-2e, não de testes em jogos, que estão [em validação](https://github.com/viniciusy-067/jandaia/issues/1). O Jandaia não usa essa tabela: ele olha os arquivos do Proton instalado, então serve também para outros, como o Proton-CachyOS e o Proton-EM. Se não reconhecer o runner, aplica todos os ajustes.
+
+Fontes: [NVIDIA](https://download.nvidia.com/XFree86/Linux-x86_64/580.95.05/README/ngx.html), [Proton-GE](https://github.com/GloriousEggroll/proton-ge-custom#readme), [Proton-CachyOS](https://github.com/CachyOS/proton-cachyos#readme), [DXVK-NVAPI](https://github.com/jp7677/dxvk-nvapi#readme), [DXVK](https://github.com/doitsujin/dxvk#readme) e [VKD3D-Proton](https://github.com/HansKristian-Work/vkd3d-proton#readme).
 
 ## Compatibilidade
 
