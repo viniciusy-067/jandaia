@@ -21,10 +21,16 @@ def find_appid(argv, environ):
 
 
 def prepare(argv, environ, profiles, has_program):
+    from . import runners
     from .catalog import build_launch
     appid = find_appid(argv, environ)
     values = profiles.effective(appid) if appid else profiles.globals
-    extra, wrap = build_launch(values, has_program)
+    try:
+        runner = runners.from_command(argv, environ)
+    except Exception as e:  # noqa: BLE001
+        print(f"jandaia-run: runner não identificado ({e})", file=sys.stderr)
+        runner = runners.Runner()
+    extra, wrap = build_launch(values, has_program, runner, runners.driver_has_updater())
     # O que a pessoa escreveu à mão na Steam tem prioridade sobre o perfil.
     return wrap + argv, {**extra, **environ}
 

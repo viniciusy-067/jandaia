@@ -26,9 +26,10 @@ from jandaia import drivers as D  # noqa: E402
 from jandaia import health as H  # noqa: E402
 from jandaia import colors  # noqa: E402
 from jandaia import options as O  # noqa: E402
+from jandaia import runners as R  # noqa: E402
 from jandaia import steam as S  # noqa: E402
 from jandaia import updater as U  # noqa: E402
-from jandaia.catalog import APP, SETTINGS, build_launch, clean  # noqa: E402
+from jandaia.catalog import APP, SETTINGS, build_launch, clean, problems  # noqa: E402
 from jandaia.gpu import plausible_power  # noqa: E402
 from jandaia.install import install_shim  # noqa: E402
 from jandaia.profiles import Profiles  # noqa: E402
@@ -145,7 +146,10 @@ class Launch(unittest.TestCase):
         self.assertEqual((env["MANGOHUD_CONFIG"], wrap), ("fps_limit=60,no_display=1", ["mangohud"]))
 
     def test_without_mangohud(self):
-        self.assertEqual(build_launch({"fps_limit": "60"}, lambda n: False), ({"DXVK_FRAME_RATE": "60"}, []))
+        env, wrap = build_launch({"fps_limit": "60"}, lambda n: False)
+        self.assertEqual((env["DXVK_CONFIG"], env["VKD3D_FRAME_RATE"], wrap),
+                         ("dxgi.maxFrameRate=60;d3d9.maxFrameRate=60", "60", []))
+        self.assertEqual(build_launch({"fps_limit": "60"}, lambda n: False, R.Runner(R.NATIVE)), ({}, []))
 
     def test_clean(self):
         self.assertEqual(clean({"vsync": "on", "x": "1", "gpu": "zzz", "sharpen": []}), {"vsync": "on"})
@@ -153,6 +157,148 @@ class Launch(unittest.TestCase):
     def test_power(self):
         self.assertIsNone(plausible_power(312.23, 65))
         self.assertEqual(plausible_power(40, 65), 40)
+
+
+def fake_proton(folder, script="", nvapi=b"DXVK_NVAPI_DRS_ DXVK_NVAPI_SET_NGX_DEBUG_OPTIONS"):
+    dll = Path(folder) / "files/lib/wine/nvapi/x86_64-windows/nvapi64.dll"
+    dll.parent.mkdir(parents=True)
+    dll.write_bytes(nvapi)
+    (Path(folder) / "proton").write_text("#!/usr/bin/python3\n" + script)
+    return Path(folder)
+
+
+class Runners(unittest.TestCase):
+    """O que cada runner recebe, com pastas iguais às de verdade."""
+
+    DLSS = {"dlss_dll": "latest", "dlss_mode": "quality", "dlss_preset": "k", "dlss_indicator": "on"}
+    MODE = "DXVK_NVAPI_DRS_NGX_DLSS_SR_MODE"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="casa com espaço ")
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def runner(self, name, *args, **kw):
+        return R.proton(fake_proton(self.dir / name, *args, **kw))
+
+    def check(self, runner, driver_updater):
+        env, _ = build_launch(self.DLSS, lambda n: True, runner, driver_updater)
+        return env, set(problems(self.DLSS, runner, lambda n: True, driver_updater))
+
+    def test_valve_with_updater(self):
+        for new_driver in (True, False):
+            env, bad = self.check(self.runner(f"Proton{new_driver}", "nvngx_update.exe"), new_driver)
+            self.assertEqual((env["PROTON_ENABLE_NGX_UPDATER"], env[self.MODE], bad), ("1", "quality", set()))
+            self.assertEqual(env["DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE"], "on")
+
+    def test_valve_without_updater_warns_only_on_new_driver(self):
+        runner = self.runner("Proton 11.0")
+        self.assertEqual(self.check(runner, True)[1], {"dlss_dll"})
+        env, bad = self.check(runner, False)
+        self.assertEqual((env["PROTON_ENABLE_NGX_UPDATER"], bad), ("1", set()))
+
+    def test_ge_uses_its_own_download_on_old_driver(self):
+        runner = self.runner("GE-Proton", "nvngx_update.exe PROTON_DLSS_UPGRADE")
+        env, bad = self.check(runner, False)
+        self.assertEqual((env["PROTON_DLSS_UPGRADE"], bad), ("1", set()))
+        self.assertNotIn("PROTON_ENABLE_NGX_UPDATER", env)
+        env, bad = self.check(runner, True)
+        self.assertEqual((env["PROTON_ENABLE_NGX_UPDATER"], bad), ("1", set()))
+        self.assertNotIn("PROTON_DLSS_UPGRADE", env)
+
+    def test_ge_without_updater(self):
+        env, bad = self.check(self.runner("cachyos", "PROTON_DLSS_UPGRADE"), True)
+        self.assertEqual((env["PROTON_DLSS_UPGRADE"], bad), ("1", set()))
+
+    def test_old_proton_warns(self):
+        _, bad = self.check(self.runner("Proton 8.0", nvapi=b"velho"), False)
+        self.assertEqual(bad, {"dlss_mode", "dlss_preset", "dlss_indicator"})
+
+    def test_native(self):
+        env, bad = self.check(R.Runner(R.NATIVE), True)
+        self.assertEqual(bad, {"dlss_dll", "dlss_mode", "dlss_preset"})
+        self.assertFalse([k for k in env if k.startswith(("PROTON_", "DXVK_NVAPI_DRS_"))])
+        self.assertEqual(set(problems({"fps_limit": "60"}, R.Runner(R.NATIVE), lambda n: False)), {"fps_limit"})
+
+    def test_unknown_gets_everything_without_warning(self):
+        (self.dir / "estranho").mkdir()
+        for runner in (R.Runner(), R.Runner(R.WINE, "Wine"), R.proton(self.dir / "estranho")):
+            env, bad = self.check(runner, True)
+            self.assertEqual((env["PROTON_ENABLE_NGX_UPDATER"], env[self.MODE], bad), ("1", "quality", set()))
+
+    def test_from_command(self):
+        folder = fake_proton(self.dir / "Proton - Experimental")
+        steam = ["/s/reaper", "SteamLaunch", "AppId=7", "--"]
+        run = R.from_command([*steam, "/s/_v2-entry-point", "--", f"{folder}/proton", "waitforexitandrun",
+                              "/j/a.exe"], {})
+        self.assertEqual((run.kind, run.name, run.lacks(R.DRS)), (R.PROTON, "Proton - Experimental", False))
+        for argv, env, kind in (([*steam, "/j/bin/jogo", "-x"], {}, R.NATIVE),
+                                ([*steam, "/outro/compat", "/j/a.exe"], {}, R.UNKNOWN),
+                                (["/j/bin/jogo"], {}, R.UNKNOWN),
+                                (["/opt/wine-ge/bin/wine64", "a.exe"], {}, R.WINE),
+                                (["umu-run", "a.exe"], {}, R.PROTON),
+                                (["/usr/bin/umu-run", "a.exe"], {"PROTONPATH": str(folder)}, R.PROTON)):
+            self.assertEqual(R.from_command(argv, env).kind, kind, argv)
+
+    def test_driver_updater(self):
+        self.assertFalse(R.driver_has_updater([self.dir]))
+        (self.dir / "nvidia/wine").mkdir(parents=True)
+        (self.dir / "nvidia/wine/nvngx_update.exe").touch()
+        self.assertTrue(R.driver_has_updater([self.dir]))
+
+
+class SteamRunner(unittest.TestCase):
+    """O runner de cada jogo, lido dos arquivos da Steam."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / ".local/share/Steam"
+        self.common = self.root / "steamapps/common"
+        for name in ("Proton 11.0", "Proton 6.3", "Proton - Experimental"):
+            fake_proton(self.common / name)
+        ge = fake_proton(self.root / "compatibilitytools.d/pasta-ge")
+        (ge / "compatibilitytool.vdf").write_text(
+            '"compatibilitytools"\n{\n"compat_tools"\n{\n"GE-X" // nome interno\n{\n"install_path" "."\n'
+            '"display_name" "GE Bonito"\n}\n}\n}')
+        self.steam = S.Steam(tmp.name)
+
+    def choose(self, **tools):
+        (self.root / "config").mkdir(exist_ok=True)
+        body = "".join(f'"{k[1:]}"\n{{\n"name" "{v}"\n}}\n' for k, v in tools.items())
+        (self.root / "config/config.vdf").write_text(
+            f'"InstallConfigStore"\n{{\n"Software"\n{{\n"CompatToolMapping"\n{{\n{body}}}\n}}\n}}')
+
+    def game(self, appid, *files):
+        folder = self.common / f"jogo{appid}"
+        for name in files:
+            path = folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"MZ" if name.endswith(".exe") else b"\x7fELF")
+        return S.Game(appid, "Jogo", folder)
+
+    def test_chosen_in_steam(self):
+        self.choose(_1="proton_11", _2="proton_63", _3="proton_experimental", _4="GE-X", _5="sumiu")
+        names = [self.steam.runner(self.game(str(i))).name for i in range(1, 6)]
+        self.assertEqual(names, ["Proton 11.0", "Proton 6.3", "Proton - Experimental", "GE Bonito", "sumiu"])
+        self.assertEqual(self.steam.runner(self.game("5")).kind, R.UNKNOWN)
+
+    def test_not_chosen(self):
+        self.choose(_0="proton_11")
+        self.assertEqual(self.steam.runner(self.game("1", "bin/x64/jogo")).kind, R.NATIVE)
+        self.assertEqual(self.steam.runner(self.game("2", "a.exe")).name, "Proton 11.0")
+        self.assertEqual(self.steam.runner(self.game("3", "a.exe", "jogo")).kind, R.UNKNOWN)
+        self.assertEqual(self.steam.runner(self.game("4")).kind, R.UNKNOWN)
+        info = self.root / "steamapps/compatdata/2/config_info"
+        info.parent.mkdir(parents=True)
+        info.write_text(f"11.0-100\n{self.common}/Proton - Experimental/files/share/fonts/\n")
+        self.assertEqual(self.steam.runner(self.game("2")).name, "Proton - Experimental")
+
+    def test_broken_files(self):
+        self.choose(_1="proton_11")
+        (self.root / "config/config.vdf").write_text('"cortado" {')
+        (self.root / "compatibilitytools.d/pasta-ge/compatibilitytool.vdf").write_text("}")
+        self.assertEqual(self.steam.runner(self.game("1")).kind, R.UNKNOWN)
 
 
 class Runner(unittest.TestCase):
@@ -171,6 +317,17 @@ class Runner(unittest.TestCase):
         self.assertEqual((out["__GL_SHARPEN_VALUE"], out["__GL_THREADED_OPTIMIZATIONS"]), ("75", "1"))
         self.assertEqual(self.run_it(data, SteamAppId="8")["__GL_SHARPEN_VALUE"], "25")
         self.assertEqual(self.run_it(data, SteamAppId="7", __GL_SHARPEN_VALUE="9")["__GL_SHARPEN_VALUE"], "9")
+
+    def test_applies_what_the_proton_accepts(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = fake_proton(d + "/GE", "PROTON_DLSS_UPGRADE")
+            (folder / "proton").write_text("#!/bin/sh\n# PROTON_DLSS_UPGRADE\nexec env\n")
+            (folder / "proton").chmod(0o755)
+            (Path(d) / "jandaia").mkdir()
+            (Path(d) / "jandaia/profiles.json").write_text('{"global": {"dlss_dll": "latest"}}')
+            r = subprocess.run([ROOT / "bin/jandaia-run", folder / "proton", "run", "a.exe"], capture_output=True,
+                               text=True, env={"PATH": os.environ["PATH"], "HOME": d, "XDG_CONFIG_HOME": d})
+            self.assertIn("PROTON_DLSS_UPGRADE=1", r.stdout.splitlines(), r.stderr)
 
     def test_broken_profile_still_runs(self):
         for bad in ("{nada", "[]", '{"global": 3, "games": []}'):

@@ -3,6 +3,7 @@
 /* As cores de destaque (accent, hero, notice e attention) vêm do colors.py. */
 @define-color fix_bg #c8321f;
 @define-color fix_fg #ffffff;
+@define-color unsupported_fg #f0b429;
 
 /* Fundos e textos neutros. */
 @define-color window_bg_color #1a1a1a;
@@ -78,3 +79,5 @@ banner button { font-weight: 700; }
 .tile { background: #222222; padding: 16px; }
 .tile .value { font-size: 26px; font-weight: 700; }
 .graph { color: @accent_bg_color; }
+
+row.unsupported .subtitle { color: @unsupported_fg; opacity: 1; }

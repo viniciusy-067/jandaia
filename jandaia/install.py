@@ -43,7 +43,7 @@ def _target(home):
     if os.environ.get("APPIMAGE"):
         # A pasta do AppImage some quando o app fecha: guarda uma cópia.
         copy = base_dir(home) / "app"
-        for name in ("__init__.py", "catalog.py", "profiles.py", "runner.py"):
+        for name in ("__init__.py", "catalog.py", "profiles.py", "runner.py", "runners.py"):
             _write(copy / "jandaia" / name, (package / name).read_bytes(), 0o644)
         _write(copy / "bin/jandaia-run", (package.parent / "bin/jandaia-run").read_bytes(), 0o755)
         return copy / "bin/jandaia-run"

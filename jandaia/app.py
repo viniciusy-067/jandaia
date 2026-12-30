@@ -14,8 +14,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, admin, colors, drivers, gpu, health, options, steam, updater  # noqa: E402
-from .catalog import APP, SETTINGS  # noqa: E402
+from . import APP_ID, __version__, admin, colors, drivers, gpu, health, options, runners, steam, updater  # noqa: E402
+from .catalog import APP, SETTINGS, problems  # noqa: E402
 from .install import install_shim, shim_path  # noqa: E402
 from .profiles import Profiles  # noqa: E402
 from .tray import Tray  # noqa: E402
@@ -66,8 +66,9 @@ def picture(path, w, h):
 class SettingsForm(Gtk.Box):
     """Lista de ajustes. appid=None edita as configurações globais."""
 
-    def __init__(self, window, appid=None):
+    def __init__(self, window, appid=None, runner=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        self.runner, self.hints = runner, {}
         self.window, self.appid, self.rows = window, appid, {}
         profiles = window.profiles
         saved = profiles.games.get(appid, {}) if appid else profiles.globals
@@ -88,7 +89,7 @@ class SettingsForm(Gtk.Box):
             hint = f"{s.help} Precisa do programa {s.needs}, que não está instalado." if missing else s.help
             row = Adw.ComboRow(title=s.title, subtitle=hint, model=Gtk.StringList.new(names))
             row.set_selected(values.index(saved.get(s.key, INHERIT if appid else APP)))
-            self.rows[s.key] = (row, values)
+            self.rows[s.key], self.hints[s.key] = (row, values), hint
             group.add(row)
         self.initial = self.values()
         if appid in window.drafts:
@@ -96,6 +97,17 @@ class SettingsForm(Gtk.Box):
                 row.set_selected(values.index(window.drafts[appid].get(key, INHERIT if appid else APP)))
         for row, _ in self.rows.values():
             row.connect("notify::selected", self.on_change)
+        self.warn()
+
+    def warn(self):
+        """Troca a explicação pelo aviso nos ajustes que o runner do jogo não aceita."""
+        if self.runner is None:
+            return
+        bad = problems({**self.window.profiles.globals, **self.values()}, self.runner,
+                       lambda n: shutil.which(n) is not None, runners.driver_has_updater())
+        for key, (row, _) in self.rows.items():
+            row.set_subtitle(GLib.markup_escape_text(bad.get(key, self.hints[key])))
+            (row.add_css_class if key in bad else row.remove_css_class)("unsupported")
 
     def values(self):
         out = {}
@@ -106,6 +118,7 @@ class SettingsForm(Gtk.Box):
         return out
 
     def on_change(self, *_):
+        self.warn()
         if self.dirty():
             self.window.drafts[self.appid] = self.values()
         else:
@@ -947,13 +960,24 @@ class Window(Adw.ApplicationWindow):
             tex = self.thumb(g)
             if tex:
                 head.append(Gtk.Picture(paintable=tex, can_shrink=False, valign=Gtk.Align.CENTER))
-            head.append(label(g.name, "section", hexpand=True, ellipsize=Pango.EllipsizeMode.END))
+            names = box(spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+            names.append(label(g.name, "section", ellipsize=Pango.EllipsizeMode.END))
+            runner = self.steam.runner(g)
+            self.runner_label = label(self.runner_text(runner), "dim-label", ellipsize=Pango.EllipsizeMode.END)
+            names.append(self.runner_label)
+            head.append(names)
             head.append(button("Jogar", lambda: Gio.AppInfo.launch_default_for_uri(
                 f"steam://rungameid/{g.appid}"), "suggested-action", "caps"))
             self.program.append(head)
-            self.form = SettingsForm(self, g.appid)
+            self.form = SettingsForm(self, g.appid, runner)
             self.program.append(self.form)
         self.refresh_actions()
+
+    @staticmethod
+    def runner_text(runner):
+        if runner.kind == runners.NATIVE:
+            return "Nativo do Linux, sem Proton"
+        return f"Abre com: {runner.name}" if runner.name else "Runner não identificado: todos os ajustes serão aplicados"
 
     @staticmethod
     def clear(container):

@@ -12,7 +12,8 @@ Informe a placa, a versão do driver, a distribuição, X11 ou Wayland, o jogo, 
 |---|---|
 | `jandaia/catalog.py` | Lista de ajustes e tradução para variáveis de ambiente |
 | `jandaia/runner.py` | `jandaia-run`, que abre o jogo com o perfil |
-| `jandaia/steam.py` | Biblioteca e opções de inicialização da Steam |
+| `jandaia/runners.py` | Descobre o Proton de cada jogo e o que ele aceita |
+| `jandaia/steam.py` | Biblioteca, Proton escolhido e opções de inicialização da Steam |
 | `jandaia/gpu.py` | Leituras da placa (NVML) |
 | `jandaia/drivers.py` | Versões do driver oferecidas pela distribuição |
 | `jandaia/health.py` | Verificação da saúde do driver |
